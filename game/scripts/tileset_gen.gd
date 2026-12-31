@@ -35,15 +35,9 @@ static func _build() -> TileSet:
 		source.create_tile(Vector2i(i, 0))
 	ts.add_source(source, 0)
 
-	# физический слой: коллизии у стен (тайлы 1..3).
-	# ВАЖНО: collision_layer должен быть НЕZERO, иначе TileMapLayer
-	# не генерирует коллизионные тела (проверено в исходниках Godot).
-	ts.add_physics_layer(0)
-	ts.set_physics_layer_collision_layer(0, Layers.WALL)
-	ts.set_physics_layer_collision_mask(0, 0)
-	for tile_id in [Tile.WALL_TOP, Tile.WALL_BODY, Tile.WALL_BOTTOM]:
-		var coords := Vector2i(tile_id, 0)
-		ts.set_physics_layer_physics_settings(0, coords, 1) # 1 = static (convex polygon)
+	# ВАЖНО: атлас только для ОТРИСОВКИ. Коллизия стен делается отдельными
+	# StaticBody2D в room.gd — физический слой TileSet программно в Godot 4
+	# надёжно не настраивается (нет публичного API для формы тайла).
 
 	# render layer для пола — ниже всего
 	ts.set_tile_render_layer(Vector2i(Tile.FLOOR, 0), -1)

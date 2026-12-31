@@ -37,6 +37,7 @@ var _cleared := false
 var _doors: Dictionary = {}               # Vector2i (направление) -> Area2D
 var _floor_layer: TileMapLayer
 var _wall_layer: TileMapLayer
+var _wall_collision: Node2D            # StaticBody2D-коллизии стен (перестраиваются при открытии дверей)
 var _obstacle_rects: Array[Rect2] = []    # препятствия: занятые области для спавна
 var _transitioning := false
 var _particles: Node2D
@@ -128,8 +129,12 @@ func _build_walls() -> void:
 	_wall_layer.tile_set = ts
 	_wall_layer.name = "Walls"
 	add_child(_wall_layer)
-	# сразу: узел уже в дереве, но физика коллизионных слоёв включится
-	# со своим _ready — порядок безопасный
+
+	# коллизия стен — отдельными StaticBody2D (атлас TileMapLayer только рисует)
+	_wall_collision = Node2D.new()
+	_wall_collision.name = "WallCollision"
+	add_child(_wall_collision)
+
 	_refresh_walls()
 
 func _refresh_walls() -> void:
@@ -145,6 +150,53 @@ func _refresh_walls() -> void:
 				_wall_layer.set_cell(cell, 0, Vector2i(id, 0))
 			else:
 				_wall_layer.erase_cell(cell)
+	_rebuild_wall_collision()
+
+func _rebuild_wall_collision() -> void:
+	## Коллизия стен: прямоугольники рамы, в открытых дверях — проёмы.
+	## Перестраивается при зачистке комнаты (открытие дверей).
+	if _wall_collision == null or not is_instance_valid(_wall_collision):
+		return
+	for child in _wall_collision.get_children():
+		child.queue_free()
+	for dir in DOOR_DIRS:
+		for r in _wall_rects(dir):
+			var body := StaticBody2D.new()
+			body.collision_layer = Layers.WALL
+			body.collision_mask = 0
+			body.add_to_group("walls")
+			body.position = Vector2(r.position) + Vector2(r.size) / 2.0
+			var shape := CollisionShape2D.new()
+			var rect_shape := RectangleShape2D.new()
+			rect_shape.size = Vector2(r.size)
+			shape.shape = rect_shape
+			body.add_child(shape)
+			_wall_collision.add_child(body)
+
+func _wall_rects(dir: Vector2i) -> Array[Rect2]:
+	## Прямоугольники одной стены; в открытой двери — два отрезка по краям проёма.
+	var half := DOOR_SIZE / 2.0
+	var cx := ROOM.x / 2.0
+	var cy := ROOM.y / 2.0
+	var has_door := _is_door_open(dir)
+	match dir:
+		Vector2i.UP:
+			if has_door:
+				return [Rect2(0, 0, cx - half, WALL), Rect2(cx + half, 0, cx - half, WALL)]
+			return [Rect2(0, 0, ROOM.x, WALL)]
+		Vector2i.DOWN:
+			if has_door:
+				return [Rect2(0, ROOM.y - WALL, cx - half, WALL), Rect2(cx + half, ROOM.y - WALL, cx - half, WALL)]
+			return [Rect2(0, ROOM.y - WALL, ROOM.x, WALL)]
+		Vector2i.LEFT:
+			if has_door:
+				return [Rect2(0, 0, WALL, cy - half), Rect2(0, cy + half, WALL, cy - half)]
+			return [Rect2(0, 0, WALL, ROOM.y)]
+		Vector2i.RIGHT:
+			if has_door:
+				return [Rect2(ROOM.x - WALL, 0, WALL, cy - half), Rect2(ROOM.x - WALL, cy + half, WALL, cy - half)]
+			return [Rect2(ROOM.x - WALL, 0, WALL, ROOM.y)]
+	return []
 
 func _wall_tile_at(cell: Vector2i) -> int:
 	## ID тайла стены для клетки, либо -1 (проём/воздух).
