@@ -1,8 +1,8 @@
 extends Node2D
 ## Комната-экран (как в Айзеке). Тайлы стен рисуются программно через ColorRect'ы,
 ## чтобы прототип запускался БЕЗ ассетов. Позже замените на TileMapLayer.
-## Двери: Area2D $Doors/{North,South,East,West} в группе "doors" — при входе
-## переходим в соседнюю комнату этажа.
+## Двери создаются по layout этажа из GameState: там, где есть соседняя комната.
+## Вход в дверь меняет клетку и перезагружает комнату.
 
 @export var room_type: int = 1            # см. FloorGenerator.RoomType
 @export var grid_pos := Vector2i.ZERO     # позиция комнаты на сетке этажа
@@ -12,16 +12,36 @@ extends Node2D
 const ROOM := Vector2i(640, 360)          # размер экрана
 const WALL := 32                          # толщина стены в пикселях
 const DOOR_SIZE := 64
+const DOOR_DIRS := {
+	Vector2i.UP: "North",
+	Vector2i.DOWN: "South",
+	Vector2i.LEFT: "West",
+	Vector2i.RIGHT: "East",
+}
 
 var _layout: Dictionary = {}              # весь этаж (Vector2i -> RoomType)
 var _cleared := false
+var _doors: Dictionary = {}               # Vector2i (направление) -> Area2D
 
 func _ready() -> void:
+	# если этаж ещё не сгенерирован (запуск сцены комнаты напрямую) — генерируем
+	if GameState.layout.is_empty():
+		GameState.start_new_run()
+	_layout = GameState.layout
+	grid_pos = GameState.current_cell
+	room_type = GameState.room_type_at(grid_pos)
+	_cleared = GameState.is_cleared(grid_pos)
+
 	_build_walls()
+	_build_doors()
 	_spawn_player()
 	if room_type == FloorGenerator.RoomType.NORMAL or room_type == FloorGenerator.RoomType.CURSED:
-		_spawn_enemies()
+		if _cleared:
+			_open_doors()
+		else:
+			_spawn_enemies()
 	else:
+		_cleared = true
 		_open_doors()
 
 func _build_walls() -> void:
@@ -60,11 +80,63 @@ func _add_rect(parent: Node, rect: Rect2, color: Color) -> void:
 	c.offset_bottom = rect.end.y
 	parent.add_child(c)
 
+func _door_center(dir: Vector2i) -> Vector2:
+	## Центр двери на соответствующей стене.
+	match dir:
+		Vector2i.UP:    return Vector2(ROOM.x / 2.0, WALL / 2.0)
+		Vector2i.DOWN:  return Vector2(ROOM.x / 2.0, ROOM.y - WALL / 2.0)
+		Vector2i.LEFT:  return Vector2(WALL / 2.0, ROOM.y / 2.0)
+		Vector2i.RIGHT: return Vector2(ROOM.x - WALL / 2.0, ROOM.y / 2.0)
+	return Vector2(ROOM / 2.0)
+
+func _build_doors() -> void:
+	## Дверь ставится только в сторону, где в layout есть соседняя комната.
+	var doors_root := Node2D.new()
+	doors_root.name = "Doors"
+	add_child(doors_root)
+	for dir in DOOR_DIRS:
+		if not _layout.has(grid_pos + dir):
+			continue
+		var door := Area2D.new()
+		door.name = DOOR_DIRS[dir]
+		door.collision_layer = Layers.DOOR
+		door.collision_mask = Layers.PLAYER
+		door.position = _door_center(dir)
+		door.set_meta("dir", dir)
+		door.body_entered.connect(_on_door_body_entered.bind(dir))
+
+		var shape := CollisionShape2D.new()
+		var rect := RectangleShape2D.new()
+		# вытянутая вдоль стены зона входа
+		rect.size = Vector2(DOOR_SIZE, WALL) if dir.x == 0 else Vector2(WALL, DOOR_SIZE)
+		shape.shape = rect
+		door.add_child(shape)
+
+		var visual := ColorRect.new()
+		visual.name = "Visual"
+		visual.color = Color("1a1d14")   # закрыто: тёмный проём
+		visual.size = rect.size
+		visual.position = -rect.size / 2.0
+		door.add_child(visual)
+
+		doors_root.add_child(door)
+		_doors[dir] = door
+
+func _on_door_body_entered(body: Node2D, dir: Vector2i) -> void:
+	## Переход в соседнюю комнату. Дверь закрыта, пока в комнате есть враги.
+	if body.is_in_group("player") and _cleared:
+		GameState.go_to_cell(grid_pos + dir)
+
 func _spawn_player() -> void:
 	if player_scene == null:
 		return
 	var p := player_scene.instantiate()
-	p.position = Vector2(ROOM / 2.0)
+	# пришли из соседней комнаты — появляемся у двери входа, иначе в центре
+	if GameState.entry_dir != Vector2i.ZERO and _doors.has(GameState.entry_dir):
+		var door_pos: Vector2 = _door_center(GameState.entry_dir)
+		p.position = door_pos - Vector2(GameState.entry_dir) * (WALL / 2.0 + 16.0)
+	else:
+		p.position = Vector2(ROOM / 2.0)
 	add_child(p)
 
 func _spawn_enemies() -> void:
@@ -94,11 +166,16 @@ func _check_cleared() -> void:
 		if is_instance_valid(e) and not e.is_queued_for_deletion():
 			return
 	_cleared = true
+	GameState.mark_cleared(grid_pos)
 	_open_doors()
 
 func _open_doors() -> void:
-	# заглушка: позже тут будут спрайты дверей + проходимые collision
-	pass
+	## Зачистка комнаты открывает двери: проём подсвечивается.
+	for dir in _doors:
+		var door: Area2D = _doors[dir]
+		var visual := door.get_node_or_null("Visual") as ColorRect
+		if visual != null:
+			visual.color = Color("d8c46a")   # грязно-жёлтый: открыто
 
 func _unhandled_input(event: InputEvent) -> void:
 	# отладочный переход по клавише E (позже — через двери)

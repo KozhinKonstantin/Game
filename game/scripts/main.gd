@@ -3,6 +3,6 @@ extends Node2D
 ## Позже здесь будут меню / title screen.
 
 func _ready() -> void:
-	GameState.hp = GameState.max_hp
+	GameState.start_new_run()
 	# откладываем смену сцены: _ready вызывается во время добавления детей в дерево
 	get_tree().change_scene_to_file.call_deferred(GameState.SCENE_ROOM)
