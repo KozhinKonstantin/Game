@@ -7,9 +7,9 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		get_window().grab_focus()
 		DisplayServer.window_move_to_foreground()
-		# старт сразу на весь экран (максимизированное окно без рамок);
-		# F11 переключает полноэкранный режим
-		get_window().mode = Window.MODE_MAXIMIZED
+		# старт сразу во весь экран (настоящий fullscreen на основном мониторе);
+		# F11 переключает обратно в окно
+		get_window().mode = Window.MODE_FULLSCREEN
 
 	var backdrop := ColorRect.new()
 	backdrop.color = Color("1a1d14")
