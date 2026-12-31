@@ -4,7 +4,10 @@ extends CharacterBody2D
 @export var hp := 6.0
 @export var speed := 55.0
 @export var contact_damage := 1.0     # урон при касании игрока (половинки сердец)
+@export var heart_drop_chance := 0.25
 @onready var sprite: Node2D = get_node_or_null("AnimatedSprite2D") if has_node("AnimatedSprite2D") else get_node_or_null("Sprite")
+
+const HEART_SCENE := preload("res://scenes/heart.tscn")
 
 var _player: Node2D
 
@@ -29,8 +32,14 @@ func take_damage(dmg: float) -> void:
 	hp -= dmg
 	_flash()
 	if hp <= 0.0:
-		# сюда: дроп hearts/ключей по шансу
+		_drop_heart()
 		queue_free()
+
+func _drop_heart() -> void:
+	if randf() < heart_drop_chance:
+		var heart := HEART_SCENE.instantiate()
+		heart.global_position = global_position
+		get_parent().add_child(heart)
 
 func _flash() -> void:
 	if sprite == null:

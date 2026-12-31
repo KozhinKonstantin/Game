@@ -7,7 +7,8 @@ extends Node2D
 @export var room_type: int = 1            # см. FloorGenerator.RoomType
 @export var grid_pos := Vector2i.ZERO     # позиция комнаты на сетке этажа
 @export var player_scene: PackedScene
-@export var enemy_scene: PackedScene      # заготовка: жук
+@export var enemy_scene: PackedScene      # жук
+@export var enemy_fly_scene: PackedScene  # муха
 const HUD_SCENE := preload("res://scenes/hud.tscn")
 
 const ROOM := Vector2i(640, 360)          # размер экрана
@@ -142,13 +143,19 @@ func _spawn_player() -> void:
 	add_child(p)
 
 func _spawn_enemies() -> void:
-	if enemy_scene == null:
+	var pool: Array[PackedScene] = []
+	if enemy_scene != null:
+		pool.append(enemy_scene)
+	if enemy_fly_scene != null:
+		pool.append(enemy_fly_scene)
+	if pool.is_empty():
 		_cleared = true
 		_open_doors()
 		return
 	var rng := RandomNumberGenerator.new()
+	rng.randomize()
 	for i in rng.randi_range(2, 5):
-		var e := enemy_scene.instantiate()
+		var e := pool[rng.randi_range(0, pool.size() - 1)].instantiate()
 		e.position = Vector2(rng.randf_range(WALL * 2, ROOM.x - WALL * 2),
 			rng.randf_range(WALL * 2, ROOM.y - WALL * 2))
 		e.tree_exited.connect(_on_enemy_died)   # смерть => проверка зачистки
