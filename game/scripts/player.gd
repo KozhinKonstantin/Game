@@ -67,12 +67,11 @@ func _play_dir(input: Vector2, vel: Vector2) -> void:
 	if sprite is AnimatedSprite2D == false:
 		return
 	if vel.length() > 10.0:
-		var a := rad_to_deg(input.angle()) # -180..180
-		match wrapi(roundi(a / 45.0), 0, 8): # 8 секторов
+		var a := rad_to_deg(input.angle()) # -180..180, 0 = вправо
+		match wrapi(roundi(a / 45.0), 0, 8): # 8 секторов по 45°
 			0: sprite.play("right")
-			1, 7: sprite.play("down")   # вниз на экране = +Y
-			2, 6: sprite.play("up")
+			1, 2, 3: sprite.play("down")   # вниз на экране = +Y
 			4: sprite.play("left")
-			3, 5: sprite.play("side")   # за неимением diag-анимаций
+			5, 6, 7: sprite.play("up")
 	else:
 		sprite.play("idle")
