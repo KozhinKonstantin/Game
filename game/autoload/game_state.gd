@@ -5,6 +5,7 @@ extends Node
 
 const SCENE_ROOM := "res://scenes/room.tscn"
 const SCENE_MAIN := "res://scenes/main.tscn"
+const SCENE_TITLE := "res://scenes/title_screen.tscn"
 const SCENE_GAME_OVER := "res://scenes/game_over.tscn"
 const SAVE_PATH := "user://run_save.json"
 

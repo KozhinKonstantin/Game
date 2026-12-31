@@ -16,6 +16,7 @@ const PEDESTAL_SCENE := preload("res://scenes/pedestal.tscn")
 const FLOOR_EXIT_SCENE := preload("res://scenes/floor_exit.tscn")
 const PARTICLES_SCENE := preload("res://scenes/particles.tscn")
 const DESTRUCTIBLE_SCENE := preload("res://scenes/destructible.tscn")
+const PAUSE_MENU_SCENE := preload("res://scenes/pause_menu.tscn")
 
 const ROOM := Vector2i(640, 360)          # размер экрана
 const WALL := 32                          # толщина стены в пикселях
@@ -35,6 +36,7 @@ var _obstacle_rects: Array[Rect2] = []    # препятствия: заняты
 var _transitioning := false
 var _particles: Node2D
 var _camera: Camera2D
+var _pause_menu: CanvasLayer
 
 func _ready() -> void:
 	# если этаж ещё не сгенерирован (запуск сцены комнаты напрямую) — генерируем
@@ -71,6 +73,37 @@ func _ready() -> void:
 		elif room_type == FloorGenerator.RoomType.SECRET:
 			_spawn_pedestal()
 			_spawn_heart_at(Vector2(ROOM.x / 2.0 + 60.0, ROOM.y / 2.0))
+
+func _unhandled_input(event: InputEvent) -> void:
+	## Esc — пауза/продолжение.
+	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		_toggle_pause()
+
+func _toggle_pause() -> void:
+	if _pause_menu != null and is_instance_valid(_pause_menu):
+		# снять паузу
+		_pause_menu.queue_free()
+		_pause_menu = null
+		get_tree().paused = false
+		return
+	if _transitioning:
+		return
+	_pause_menu = PAUSE_MENU_SCENE.instantiate()
+	_pause_menu.resumed.connect(_on_pause_resumed)
+	_pause_menu.quit_to_title.connect(_on_pause_quit)
+	add_child(_pause_menu)
+	get_tree().paused = true
+
+func _on_pause_resumed() -> void:
+	_pause_menu.queue_free()
+	_pause_menu = null
+	get_tree().paused = false
+
+func _on_pause_quit() -> void:
+	## Выход в главное меню: сохранение уже сделано в меню паузы.
+	get_tree().paused = false
+	_pause_menu = null
+	get_tree().change_scene_to_file(GameState.SCENE_TITLE)
 
 func _build_walls() -> void:
 	var walls := Node2D.new()
