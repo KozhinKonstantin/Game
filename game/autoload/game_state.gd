@@ -56,6 +56,10 @@ func _generate_floor() -> void:
 func room_type_at(cell: Vector2i) -> int:
 	return layout.get(cell, FloorGenerator.RoomType.NORMAL)
 
+func is_secret_unlocked() -> bool:
+	## Секретная комната открывается, когда зачищено достаточно комнат этажа.
+	return cleared_cells.size() >= FloorGenerator.SECRET_CLEAR_REQUIRED
+
 func is_cleared(cell: Vector2i) -> bool:
 	return cleared_cells.has(cell)
 

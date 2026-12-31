@@ -42,6 +42,7 @@ func _ready() -> void:
 	_cleared = GameState.is_cleared(grid_pos)
 
 	_build_walls()
+	_build_obstacles()
 	_build_doors()
 	_spawn_player()
 	add_child(HUD_SCENE.instantiate())
@@ -63,6 +64,9 @@ func _ready() -> void:
 		_open_doors()
 		if room_type == FloorGenerator.RoomType.TREASURE:
 			_spawn_pedestal()
+		elif room_type == FloorGenerator.RoomType.SECRET:
+			_spawn_pedestal()
+			_spawn_heart_at(Vector2(ROOM.x / 2.0 + 60.0, ROOM.y / 2.0))
 
 func _build_walls() -> void:
 	var walls := Node2D.new()
@@ -111,36 +115,96 @@ func _door_center(dir: Vector2i) -> Vector2:
 
 func _build_doors() -> void:
 	## Дверь ставится только в сторону, где в layout есть соседняя комната.
+	## Дверь в SECRET-комнату появляется лишь после открытия секрета.
 	var doors_root := Node2D.new()
 	doors_root.name = "Doors"
 	add_child(doors_root)
 	for dir in DOOR_DIRS:
-		if not _layout.has(grid_pos + dir):
-			continue
-		var door := Area2D.new()
-		door.name = DOOR_DIRS[dir]
-		door.collision_layer = Layers.DOOR
-		door.collision_mask = Layers.PLAYER
-		door.position = _door_center(dir)
-		door.set_meta("dir", dir)
-		door.body_entered.connect(_on_door_body_entered.bind(dir))
+		_add_door(dir, doors_root)
 
+func _add_door(dir: Vector2i, doors_root: Node) -> void:
+	if _doors.has(dir):
+		return
+	var neighbor := grid_pos + dir
+	if not _layout.has(neighbor):
+		return
+	if _layout[neighbor] == FloorGenerator.RoomType.SECRET and not GameState.is_secret_unlocked():
+		return
+	var door := Area2D.new()
+	door.name = DOOR_DIRS[dir]
+	door.collision_layer = Layers.DOOR
+	door.collision_mask = Layers.PLAYER
+	door.position = _door_center(dir)
+	door.set_meta("dir", dir)
+	door.body_entered.connect(_on_door_body_entered.bind(dir))
+
+	var shape := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	# вытянутая вдоль стены зона входа
+	rect.size = Vector2(DOOR_SIZE, WALL) if dir.x == 0 else Vector2(WALL, DOOR_SIZE)
+	shape.shape = rect
+	door.add_child(shape)
+
+	var visual := ColorRect.new()
+	visual.name = "Visual"
+	visual.color = Color("1a1d14")   # закрыто: тёмный проём
+	visual.size = rect.size
+	visual.position = -rect.size / 2.0
+	door.add_child(visual)
+
+	doors_root.add_child(door)
+	_doors[dir] = door
+
+func _refresh_doors() -> void:
+	## Появляются двери, которые ранее были скрыты (например, в секрет).
+	var doors_root := get_node_or_null("Doors")
+	if doors_root == null:
+		return
+	for dir in DOOR_DIRS:
+		_add_door(dir, doors_root)
+
+func _build_obstacles() -> void:
+	## Препятствия детерминированы клеткой этажа: одна и та же комната
+	## выглядит одинаково при каждом заходе.
+	if room_type == FloorGenerator.RoomType.START or room_type == FloorGenerator.RoomType.BOSS:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d:%d" % [grid_pos.x, grid_pos.y])
+	var count := rng.randi_range(2, 4)
+	var center := Vector2(ROOM.x / 2.0, ROOM.y / 2.0)
+	for i in count:
+		var size := Vector2(rng.randf_range(28.0, 56.0), rng.randf_range(28.0, 56.0))
+		var pos := Vector2(
+			rng.randf_range(WALL + size.x, ROOM.x - WALL - size.x),
+			rng.randf_range(WALL + size.y, ROOM.y - WALL - size.y))
+		# не загораживаем центр (спавн игрока) и зоны дверей
+		if pos.distance_to(center) < 60.0:
+			continue
+		if _is_near_door(pos):
+			continue
+		var body := StaticBody2D.new()
+		body.collision_layer = Layers.WALL
+		body.collision_mask = 0
+		body.add_to_group("walls")
+		body.position = pos
 		var shape := CollisionShape2D.new()
 		var rect := RectangleShape2D.new()
-		# вытянутая вдоль стены зона входа
-		rect.size = Vector2(DOOR_SIZE, WALL) if dir.x == 0 else Vector2(WALL, DOOR_SIZE)
+		rect.size = size
 		shape.shape = rect
-		door.add_child(shape)
-
+		body.add_child(shape)
 		var visual := ColorRect.new()
-		visual.name = "Visual"
-		visual.color = Color("1a1d14")   # закрыто: тёмный проём
-		visual.size = rect.size
-		visual.position = -rect.size / 2.0
-		door.add_child(visual)
+		visual.color = Color("4a3f2b")   # ржавый бетон
+		visual.size = size
+		visual.position = -size / 2.0
+		body.add_child(visual)
+		add_child(body)
 
-		doors_root.add_child(door)
-		_doors[dir] = door
+func _is_near_door(pos: Vector2) -> bool:
+	for dir in DOOR_DIRS:
+		var dc := _door_center(dir)
+		if Rect2(dc - Vector2(48, 48), Vector2(96, 96)).has_point(pos):
+			return true
+	return false
 
 func _on_door_body_entered(body: Node2D, dir: Vector2i) -> void:
 	## Переход в соседнюю комнату. Дверь закрыта, пока в комнате есть враги.
@@ -193,12 +257,23 @@ func _spawn_enemies() -> void:
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	for i in rng.randi_range(2, 5):
+	var cursed := room_type == FloorGenerator.RoomType.CURSED
+	var count := rng.randi_range(4, 7) if cursed else rng.randi_range(2, 5)
+	for i in count:
 		var e := pool[rng.randi_range(0, pool.size() - 1)].instantiate()
 		e.position = Vector2(rng.randf_range(WALL * 2, ROOM.x - WALL * 2),
 			rng.randf_range(WALL * 2, ROOM.y - WALL * 2))
+		if cursed:
+			# проклятая комната: враги крепче и бьют больнее
+			e.hp = e.hp * 1.5
+			e.contact_damage = e.contact_damage + 0.5
 		e.tree_exited.connect(_on_enemy_died)   # смерть => проверка зачистки
 		add_child(e)
+
+func _spawn_heart_at(pos: Vector2) -> void:
+	var heart := preload("res://scenes/heart.tscn").instantiate()
+	heart.position = pos
+	add_child(heart)
 
 func _on_enemy_died_blood(pos: Vector2) -> void:
 	if _particles != null:
@@ -243,6 +318,7 @@ func _check_cleared() -> void:
 			return
 	_cleared = true
 	GameState.mark_cleared(grid_pos)
+	_refresh_doors()
 	_open_doors()
 
 func _open_doors() -> void:

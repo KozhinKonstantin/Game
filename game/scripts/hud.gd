@@ -14,6 +14,7 @@ const MAP_COLORS := {
 	FloorGenerator.RoomType.TREASURE: Color("d8c46a"),
 	FloorGenerator.RoomType.BOSS: Color("c0443c"),
 	FloorGenerator.RoomType.CURSED: Color("ff5fbf"),
+	FloorGenerator.RoomType.SECRET: Color("4a3a6a"),
 }
 
 func _ready() -> void:
