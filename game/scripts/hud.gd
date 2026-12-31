@@ -21,9 +21,28 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	GameState.hp_changed.connect(_on_hp_changed)
 	queue_redraw()
+	_build_save_button()
+
+func _build_save_button() -> void:
+	## Кнопка сохранения в левом нижнем углу (F5 тоже работает).
+	var btn := Button.new()
+	btn.text = "Сохранить"
+	btn.size = Vector2(90, 22)
+	btn.position = Vector2(6, size.y - 28)
+	btn.add_theme_font_size_override("font_size", 10)
+	btn.pressed.connect(_on_save_pressed)
+	btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(btn)
+
+func _on_save_pressed() -> void:
+	GameState.save_run()
 
 func _on_hp_changed(_new_hp: int, _max_hp: int) -> void:
 	queue_redraw()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_F5:
+		GameState.save_run()
 
 func _draw() -> void:
 	_draw_hearts()

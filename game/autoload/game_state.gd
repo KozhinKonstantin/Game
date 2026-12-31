@@ -6,6 +6,7 @@ extends Node
 const SCENE_ROOM := "res://scenes/room.tscn"
 const SCENE_MAIN := "res://scenes/main.tscn"
 const SCENE_GAME_OVER := "res://scenes/game_over.tscn"
+const SAVE_PATH := "user://run_save.json"
 
 signal hp_changed(new_hp: int, max_hp: int)
 
@@ -65,6 +66,7 @@ func go_to_cell(cell: Vector2i) -> void:
 	## Переход в соседнюю комнату: запоминаем, откуда пришли.
 	entry_dir = current_cell - cell   # направление «назад», т.е. к двери входа
 	current_cell = cell
+	save_run()
 	get_tree().change_scene_to_file(SCENE_ROOM)
 
 func heal(amount: int) -> void:
@@ -108,4 +110,84 @@ func next_floor() -> void:
 	current_cell = Vector2i.ZERO
 	entry_dir = Vector2i.ZERO
 	_generate_floor()
+	save_run()
 	get_tree().change_scene_to_file(SCENE_ROOM)
+
+# --- save/load ---
+
+func has_save() -> bool:
+	return FileAccess.file_exists(SAVE_PATH)
+
+func save_run() -> void:
+	## Сохраняет текущий забег в user://run_save.json.
+	var data := {
+		"max_hp": max_hp,
+		"hp": hp,
+		"floor_number": floor_number,
+		"owned_items": owned_items,
+		"dmg_bonus": dmg_bonus,
+		"firerate_bonus": firerate_bonus,
+		"speed_bonus": speed_bonus,
+		"range_bonus": range_bonus,
+		"current_cell": [current_cell.x, current_cell.y],
+		"entry_dir": [entry_dir.x, entry_dir.y],
+		"cleared": _serialize_cells(cleared_cells),
+		"taken_pedestals": _serialize_cells(taken_pedestals),
+		"layout": _serialize_cells(layout),
+	}
+	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if file == null:
+		push_warning("GameState: не удалось открыть %s" % SAVE_PATH)
+		return
+	file.store_string(JSON.stringify(data))
+	file.close()
+
+func load_run() -> bool:
+	## Загружает забег из user://run_save.json. true — успех.
+	if not has_save():
+		return false
+	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if file == null:
+		return false
+	var parsed = JSON.parse_string(file.get_as_text())
+	file.close()
+	if parsed == null or not (parsed is Dictionary):
+		return false
+	max_hp = int(parsed.get("max_hp", 6))
+	hp = int(parsed.get("hp", max_hp))
+	floor_number = int(parsed.get("floor_number", 1))
+	owned_items.clear()
+	for id in parsed.get("owned_items", []):
+		owned_items.append(str(id))
+	dmg_bonus = float(parsed.get("dmg_bonus", 0.0))
+	firerate_bonus = float(parsed.get("firerate_bonus", 0.0))
+	speed_bonus = float(parsed.get("speed_bonus", 0.0))
+	range_bonus = float(parsed.get("range_bonus", 0.0))
+	var cc: Array = parsed.get("current_cell", [0, 0])
+	current_cell = Vector2i(int(cc[0]), int(cc[1]))
+	var ed: Array = parsed.get("entry_dir", [0, 0])
+	entry_dir = Vector2i(int(ed[0]), int(ed[1]))
+	layout = _deserialize_cells(parsed.get("layout", {}))
+	cleared_cells = _deserialize_cells(parsed.get("cleared", {}))
+	taken_pedestals = _deserialize_cells(parsed.get("taken_pedestals", {}))
+	hp_changed.emit(hp, max_hp)
+	return true
+
+func delete_save() -> void:
+	if has_save():
+		DirAccess.remove_absolute(SAVE_PATH)
+
+func _serialize_cells(dict: Dictionary) -> Dictionary:
+	## Vector2i -> строка "x,y" (JSON не умеет парные ключи).
+	var out := {}
+	for key in dict:
+		out["%d,%d" % [key.x, key.y]] = dict[key]
+	return out
+
+func _deserialize_cells(dict: Dictionary) -> Dictionary:
+	var out := {}
+	for key in dict:
+		var parts: Array = str(key).split(",")
+		if parts.size() == 2:
+			out[Vector2i(int(parts[0]), int(parts[1]))] = dict[key]
+	return out

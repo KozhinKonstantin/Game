@@ -28,6 +28,21 @@ func _ready() -> void:
 	hint.add_theme_color_override("font_color", Color("efe6d0"))
 	add_child(hint)
 
+	if GameState.has_save():
+		var cont := Button.new()
+		cont.text = "Продолжить забег"
+		cont.size = Vector2(160, 26)
+		cont.position = Vector2((640 - 160) / 2.0, 180)
+		cont.add_theme_font_size_override("font_size", 12)
+		cont.pressed.connect(_on_continue_pressed)
+		add_child(cont)
+
+func _on_continue_pressed() -> void:
+	if GameState.load_run():
+		get_tree().change_scene_to_file(GameState.SCENE_ROOM)
+	else:
+		GameState.delete_save()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		get_tree().quit()
