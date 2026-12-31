@@ -21,6 +21,9 @@ const CameraShakeScript := preload("res://scripts/camera_shake.gd")
 
 const ROOM := Vector2i(640, 360)          # размер экрана
 const WALL := 32                          # толщина стены в пикселях
+const TILE := 16                          # тайл тайлсета
+const COLS := ROOM.x / TILE               # 40
+const ROWS := ROOM.y / TILE               # 22 (стены — внешние строки/столбцы)
 const DOOR_SIZE := 64
 const DOOR_DIRS := {
 	Vector2i.UP: "North",
@@ -32,7 +35,8 @@ const DOOR_DIRS := {
 var _layout: Dictionary = {}              # весь этаж (Vector2i -> RoomType)
 var _cleared := false
 var _doors: Dictionary = {}               # Vector2i (направление) -> Area2D
-var _wall_sides: Dictionary = {}          # Vector2i (направление) -> Node2D
+var _floor_layer: TileMapLayer
+var _wall_layer: TileMapLayer
 var _obstacle_rects: Array[Rect2] = []    # препятствия: занятые области для спавна
 var _transitioning := false
 var _particles: Node2D
@@ -107,67 +111,72 @@ func _on_pause_quit() -> void:
 	get_tree().change_scene_to_file(GameState.SCENE_TITLE)
 
 func _build_walls() -> void:
-	var walls := Node2D.new()
-	walls.name = "Walls"
-	add_child(walls)
-	# пол
-	_add_rect(walls, Rect2(0, 0, ROOM.x, ROOM.y), Color("3a3f2b"))   # грязно-болотный
-	# 4 стены; в сторонах, где есть дверь, оставляем проём
-	for dir in DOOR_DIRS:
-		_build_wall_side(walls, dir)
+	## Пол и стены рисуются TileMapLayer'ами с программным атласом (TilesetGen).
+	## Коллизии стен — физический слой тайлсета (группа "walls" не нужна:
+	## пули и персонажи упираются в физику тайлов).
+	var ts := TilesetGen.get_atlas()
 
-func _build_wall_side(walls: Node2D, dir: Vector2i) -> void:
-	## Строит (или перестраивает) одну сторону стены с учётом проёма под дверь.
-	if _wall_sides.has(dir):
-		var old: Node2D = _wall_sides[dir]
-		if is_instance_valid(old):
-			old.queue_free()
-		_wall_sides.erase(dir)
-	var side := Node2D.new()
-	side.name = "Wall_" + DOOR_DIRS[dir]
-	walls.add_child(side)
-	_wall_sides[dir] = side
-	# коллизии стен: StaticBody2D на слое WALL, чтобы о них упирались
-	# игрок, враги и гасились пули обеих сторон.
-	for r in _wall_rects(dir):
-		_add_rect(side, r, Color("5c4a2e"))   # ржавчина/бетон
-		var body := StaticBody2D.new()
-		body.collision_layer = Layers.WALL
-		body.collision_mask = 0
-		body.add_to_group("walls")
-		var shape := CollisionShape2D.new()
-		var rect := RectangleShape2D.new()
-		rect.size = Vector2(r.size)
-		shape.shape = rect
-		body.position = Vector2(r.position) + Vector2(r.size) / 2.0
-		body.add_child(shape)
-		side.add_child(body)
+	_floor_layer = TileMapLayer.new()
+	_floor_layer.tile_set = ts
+	_floor_layer.name = "Floor"
+	add_child(_floor_layer)
+	for y in ROWS:
+		for x in COLS:
+			_floor_layer.set_cell(Vector2i(x, y), 0, Vector2i(TilesetGen.Tile.FLOOR, 0))
 
-func _wall_rects(dir: Vector2i) -> Array[Rect2]:
-	## Прямоугольники одной стены; если в ней дверь — два отрезка по краям проёма.
-	## Проём делается только в открытой комнате: пока есть враги, стена сплошная.
-	var half := DOOR_SIZE / 2.0
-	var cx := ROOM.x / 2.0
-	var cy := ROOM.y / 2.0
-	var has_door := _has_door(dir) and _cleared
-	match dir:
-		Vector2i.UP:
-			if has_door:
-				return [Rect2(0, 0, cx - half, WALL), Rect2(cx + half, 0, cx - half, WALL)]
-			return [Rect2(0, 0, ROOM.x, WALL)]
-		Vector2i.DOWN:
-			if has_door:
-				return [Rect2(0, ROOM.y - WALL, cx - half, WALL), Rect2(cx + half, ROOM.y - WALL, cx - half, WALL)]
-			return [Rect2(0, ROOM.y - WALL, ROOM.x, WALL)]
-		Vector2i.LEFT:
-			if has_door:
-				return [Rect2(0, 0, WALL, cy - half), Rect2(0, cy + half, WALL, cy - half)]
-			return [Rect2(0, 0, WALL, ROOM.y)]
-		Vector2i.RIGHT:
-			if has_door:
-				return [Rect2(ROOM.x - WALL, 0, WALL, cy - half), Rect2(ROOM.x - WALL, cy + half, WALL, cy - half)]
-			return [Rect2(ROOM.x - WALL, 0, WALL, ROOM.y)]
-	return []
+	_wall_layer = TileMapLayer.new()
+	_wall_layer.tile_set = ts
+	_wall_layer.name = "Walls"
+	add_child(_wall_layer)
+	# сразу: узел уже в дереве, но физика коллизионных слоёв включится
+	# со своим _ready — порядок безопасный
+	_refresh_walls()
+
+func _refresh_walls() -> void:
+	## Перерисовывает все тайлы стен: сплошные или с проёмами под открытые двери.
+	## Стена — внешняя рамка толщиной WALL px (2 тайла).
+	if _wall_layer == null or not is_instance_valid(_wall_layer):
+		return
+	for y in ROWS:
+		for x in COLS:
+			var cell := Vector2i(x, y)
+			var id := _wall_tile_at(cell)
+			if id >= 0:
+				_wall_layer.set_cell(cell, 0, Vector2i(id, 0))
+			else:
+				_wall_layer.erase_cell(cell)
+
+func _wall_tile_at(cell: Vector2i) -> int:
+	## ID тайла стены для клетки, либо -1 (проём/воздух).
+	var x := cell.x
+	var y := cell.y
+	var cx := float(ROOM.x) / 2.0 / TILE   # центр по горизонтали в тайлах
+	var cy := float(ROOM.y) / 2.0 / TILE
+	var half := DOOR_SIZE / 2.0 / TILE     # половина проёма в тайлах
+	var top_open := _is_door_open(Vector2i.UP) and absf(x - cx) < half
+	var bottom_open := _is_door_open(Vector2i.DOWN) and absf(x - cx) < half
+	var left_open := _is_door_open(Vector2i.LEFT) and absf(y - cy) < half
+	var right_open := _is_door_open(Vector2i.RIGHT) and absf(y - cy) < half
+
+	var wall_tiles := WALL / TILE
+	var on_top := y < wall_tiles
+	var on_bottom := y >= ROWS - wall_tiles
+	var on_left := x < wall_tiles
+	var on_right := x >= COLS - wall_tiles
+
+	if on_top:
+		return -1 if top_open else (TilesetGen.Tile.WALL_TOP if y == 0 else TilesetGen.Tile.WALL_BODY)
+	if on_bottom:
+		return -1 if bottom_open else (TilesetGen.Tile.WALL_BOTTOM if y == ROWS - 1 else TilesetGen.Tile.WALL_BODY)
+	if on_left:
+		return -1 if left_open else TilesetGen.Tile.WALL_BODY
+	if on_right:
+		return -1 if right_open else TilesetGen.Tile.WALL_BODY
+	return -1
+
+func _is_door_open(dir: Vector2i) -> bool:
+	## Проём рисуется, только если в эту сторону есть дверь И комната зачищена.
+	return _has_door(dir) and _cleared
 
 func _has_door(dir: Vector2i) -> bool:
 	## Есть ли дверь в эту сторону: сосед в layout и (для секрета) разблокирован.
@@ -178,20 +187,7 @@ func _has_door(dir: Vector2i) -> bool:
 		return false
 	return true
 
-func _rebuild_wall_side(dir: Vector2i) -> void:
-	var walls := get_node_or_null("Walls")
-	if walls == null:
-		return
-	_build_wall_side(walls, dir)
 
-func _add_rect(parent: Node, rect: Rect2, color: Color) -> void:
-	var c := ColorRect.new()
-	c.color = color
-	c.offset_left = rect.position.x
-	c.offset_top = rect.position.y
-	c.offset_right = rect.end.x
-	c.offset_bottom = rect.end.y
-	parent.add_child(c)
 
 func _door_center(dir: Vector2i) -> Vector2:
 	## Центр двери на соответствующей стене.
@@ -468,7 +464,7 @@ func _open_doors() -> void:
 		var visual := door.get_node_or_null("Visual") as ColorRect
 		if visual != null:
 			visual.color = Color("d8c46a")   # грязно-жёлтый: открыто
-		_rebuild_wall_side(dir)
+	_refresh_walls()
 
 func _free_spawn_pos(rng: RandomNumberGenerator) -> Vector2:
 	## Свободная точка внутри комнаты: не в стенах и не внутри препятствий,
