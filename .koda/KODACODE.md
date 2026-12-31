@@ -32,6 +32,10 @@ WASD — движение, стрелки — стрельба (8 направл
 - Полноэкранный режим: игра стартует в НАСТОЯЩЕМ fullscreen (`Window.MODE_FULLSCREEN` в title_screen.gd), F11 — переключение обратно в окно (`GameState.toggle_fullscreen()`), stretch `viewport` + `aspect="keep"`.
 - Меню паузы (Esc): `pause_menu.gd/tscn`, логика в room.gd (`_toggle_pause`, `get_tree().paused`), выход в меню через `GameState.SCENE_TITLE`.
 
+## TileMapLayer (сделано)
+- `game/scripts/tileset_gen.gd` (class_name TilesetGen): программный тайловый атлас 16×16 (пол, верх/тело/низ стены, открытый проём), статический кэш, физический слой коллизий на Layers.WALL.
+- `room.gd`: пол и стены — TileMapLayer'ы (`_floor_layer`, `_wall_layer`), стена = внешняя рамка 2 тайла, проёмы дверей вычисляются в `_wall_tile_at()` / `_refresh_walls()`. Старые ColorRect-стены и StaticBody2D удалены.
+
 ## Найденные и исправленные баги (ревизия)
 - **Тряска экрана не работала**: room.gd создавал `Camera2D.new()` без скрипта, а `shake()` есть только в `camera_shake.gd`. Теперь камера создаётся через `CameraShakeScript.new()`.
 - **Камера дёргалась на паузе**: `_process` в camera_shake.gd теперь пропускает кадры при `get_tree().paused`.
