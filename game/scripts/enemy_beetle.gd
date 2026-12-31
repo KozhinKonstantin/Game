@@ -3,7 +3,7 @@ extends CharacterBody2D
 
 @export var hp := 6.0
 @export var speed := 55.0
-@onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
+@onready var sprite: Node2D = get_node_or_null("AnimatedSprite2D") or get_node_or_null("Sprite")
 
 var _player: Node2D
 
@@ -15,7 +15,8 @@ func _physics_process(_delta: float) -> void:
 	if is_instance_valid(_player):
 		velocity = global_position.direction_to(_player.global_position) * speed
 		move_and_slide()
-		sprite.flip_h = velocity.x < 0
+		if sprite is Sprite2D or sprite is AnimatedSprite2D:
+			sprite.flip_h = velocity.x < 0
 
 func take_damage(dmg: float) -> void:
 	hp -= dmg
@@ -25,9 +26,11 @@ func take_damage(dmg: float) -> void:
 		queue_free()
 
 func _flash() -> void:
+	if sprite == null:
+		return
 	var m := CanvasItemMaterial.new()
 	m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	sprite.material_next = m
+	sprite.material = m
 	sprite.modulate = Color(3, 3, 3)      # пересвет = белый флеш
 	var t := create_tween()
 	t.tween_property(sprite, "modulate", Color.WHITE, 0.1)

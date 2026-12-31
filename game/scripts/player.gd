@@ -6,7 +6,7 @@ extends CharacterBody2D
 @export var speed := 130.0
 @export var shoot_cooldown := 0.25
 @export var bullet_scene: PackedScene
-@onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
+@onready var sprite: Node2D = get_node_or_null("AnimatedSprite2D") or get_node_or_null("Sprite")
 
 var _shoot_timer := 0.0
 
@@ -38,6 +38,9 @@ func _spawn_bullet(dir: Vector2) -> void:
 	get_tree().current_scene.add_child(b)
 
 func _play_dir(input: Vector2, vel: Vector2) -> void:
+	# анимации появятся, когда подключите AnimatedSprite2D из Aseprite
+	if sprite is AnimatedSprite2D == false:
+		return
 	if vel.length() > 10.0:
 		var a := rad_to_deg(input.angle()) # -180..180
 		match wrapi(roundi(a / 45.0), 0, 8): # 8 секторов
