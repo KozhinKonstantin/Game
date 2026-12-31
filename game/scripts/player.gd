@@ -6,11 +6,20 @@ extends CharacterBody2D
 @export var speed := 130.0
 @export var shoot_cooldown := 0.25
 @export var bullet_scene: PackedScene
+@export var invuln_time := 0.8        # кадры неуязвимости после урона, сек
 @onready var sprite: Node2D = get_node_or_null("AnimatedSprite2D") if has_node("AnimatedSprite2D") else get_node_or_null("Sprite")
 
 var _shoot_timer := 0.0
+var _invuln := 0.0
 
 func _physics_process(delta: float) -> void:
+	# --- i-frames и мигание ---
+	if _invuln > 0.0:
+		_invuln = maxf(_invuln - delta, 0.0)
+		modulate.a = 0.35 if int(_invuln * 20.0) % 2 == 0 else 1.0
+	else:
+		modulate.a = 1.0
+
 	# --- движение ---
 	var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	velocity = input * speed
@@ -30,6 +39,13 @@ func _shot_direction() -> Vector2:
 	if v == Vector2.ZERO:
 		return Vector2.ZERO
 	return v.normalized() # уже включает диагонали при двух клавишах
+
+func take_damage(amount: float) -> void:
+	## Урон приходит от врагов и их пуль. HP живёт в GameState (половинки сердец).
+	if _invuln > 0.0:
+		return
+	_invuln = invuln_time
+	GameState.take_damage(maxi(1, int(round(amount))))
 
 func _spawn_bullet(dir: Vector2) -> void:
 	var b := bullet_scene.instantiate()

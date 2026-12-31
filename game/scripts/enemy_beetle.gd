@@ -3,6 +3,7 @@ extends CharacterBody2D
 
 @export var hp := 6.0
 @export var speed := 55.0
+@export var contact_damage := 1.0     # урон при касании игрока (половинки сердец)
 @onready var sprite: Node2D = get_node_or_null("AnimatedSprite2D") if has_node("AnimatedSprite2D") else get_node_or_null("Sprite")
 
 var _player: Node2D
@@ -17,6 +18,12 @@ func _physics_process(_delta: float) -> void:
 		move_and_slide()
 		if sprite is Sprite2D or sprite is AnimatedSprite2D:
 			sprite.flip_h = velocity.x < 0
+		# контактный урон: жук таранит, игрок получает урон с i-frames
+		for i in get_slide_collision_count():
+			var col := get_slide_collision(i)
+			if col.get_collider() == _player and _player.has_method("take_damage"):
+				_player.take_damage(contact_damage)
+				break
 
 func take_damage(dmg: float) -> void:
 	hp -= dmg

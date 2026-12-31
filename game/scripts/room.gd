@@ -35,18 +35,21 @@ func _build_walls() -> void:
 	_add_rect(walls, Rect2(0, ROOM.y - WALL, ROOM.x, WALL), Color("5c4a2e"))
 	_add_rect(walls, Rect2(0, 0, WALL, ROOM.y), Color("5c4a2e"))
 	_add_rect(walls, Rect2(ROOM.x - WALL, 0, WALL, ROOM.y), Color("5c4a2e"))
-	# коллизии стен (Area2D в группе "walls" — для пуль)
+	# коллизии стен: StaticBody2D на слое WALL, чтобы о них упирались
+	# игрок, враги и гасились пули обеих сторон.
 	for r in [Rect2(0,0,ROOM.x,WALL), Rect2(0,ROOM.y-WALL,ROOM.x,WALL),
 			Rect2(0,0,WALL,ROOM.y), Rect2(ROOM.x-WALL,0,WALL,ROOM.y)]:
-		var area := Area2D.new()
-		area.add_to_group("walls")
+		var body := StaticBody2D.new()
+		body.collision_layer = Layers.WALL
+		body.collision_mask = 0
+		body.add_to_group("walls")
 		var shape := CollisionShape2D.new()
 		var rect := RectangleShape2D.new()
 		rect.size = Vector2(r.size)
 		shape.shape = rect
-		area.position = Vector2(r.position) + Vector2(r.size) / 2.0
-		area.add_child(shape)
-		walls.add_child(area)
+		body.position = Vector2(r.position) + Vector2(r.size) / 2.0
+		body.add_child(shape)
+		walls.add_child(body)
 
 func _add_rect(parent: Node, rect: Rect2, color: Color) -> void:
 	var c := ColorRect.new()
