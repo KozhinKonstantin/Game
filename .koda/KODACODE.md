@@ -33,8 +33,9 @@ WASD — движение, стрелки — стрельба (8 направл
 - Меню паузы (Esc): `pause_menu.gd/tscn`, логика в room.gd (`_toggle_pause`, `get_tree().paused`), выход в меню через `GameState.SCENE_TITLE`.
 
 ## TileMapLayer (сделано)
-- `game/scripts/tileset_gen.gd` (class_name TilesetGen): программный тайловый атлас 16×16 (пол, верх/тело/низ стены, открытый проём), статический кэш, физический слой коллизий на Layers.WALL.
-- `room.gd`: пол и стены — TileMapLayer'ы (`_floor_layer`, `_wall_layer`), стена = внешняя рамка 2 тайла, проёмы дверей вычисляются в `_wall_tile_at()` / `_refresh_walls()`. Старые ColorRect-стены и StaticBody2D удалены.
+- `game/scripts/tileset_gen.gd` (class_name TilesetGen): программный тайловый атлас 16×16 (пол, верх/тело/низ стены, открытый проём), статический кэш. **Только отрисовка** — физики в TileSet программно в Godot 4 нет надёжного API.
+- `room.gd`: пол и стены — TileMapLayer'ы (`_floor_layer`, `_wall_layer`), стена = внешняя рамка 2 тайла, проёмы дверей в `_wall_tile_at()` / `_refresh_walls()`. **Коллизия стен — отдельные StaticBody2D** в контейнере `_wall_collision`, перестраиваются при открытии дверей (`_rebuild_wall_collision` + `_wall_rects`).
+- ВАЖНО: не пытаться настраивать физику тайлов через TileSet (метода `set_physics_layer_physics_settings` в Godot 4 нет).
 
 ## Найденные и исправленные баги (ревизия)
 - **Тряска экрана не работала**: room.gd создавал `Camera2D.new()` без скрипта, а `shake()` есть только в `camera_shake.gd`. Теперь камера создаётся через `CameraShakeScript.new()`.
