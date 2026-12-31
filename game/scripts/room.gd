@@ -30,6 +30,8 @@ var _layout: Dictionary = {}              # весь этаж (Vector2i -> RoomT
 var _cleared := false
 var _doors: Dictionary = {}               # Vector2i (направление) -> Area2D
 var _wall_sides: Dictionary = {}          # Vector2i (направление) -> Node2D
+var _obstacle_rects: Array[Rect2] = []    # препятствия: занятые области для спавна
+var _transitioning := false
 var _particles: Node2D
 var _camera: Camera2D
 
@@ -108,10 +110,11 @@ func _build_wall_side(walls: Node2D, dir: Vector2i) -> void:
 
 func _wall_rects(dir: Vector2i) -> Array[Rect2]:
 	## Прямоугольники одной стены; если в ней дверь — два отрезка по краям проёма.
+	## Проём делается только в открытой комнате: пока есть враги, стена сплошная.
 	var half := DOOR_SIZE / 2.0
 	var cx := ROOM.x / 2.0
 	var cy := ROOM.y / 2.0
-	var has_door := _has_door(dir)
+	var has_door := _has_door(dir) and _cleared
 	match dir:
 		Vector2i.UP:
 			if has_door:
@@ -200,22 +203,8 @@ func _add_door(dir: Vector2i, doors_root: Node) -> void:
 	visual.position = -rect.size / 2.0
 	door.add_child(visual)
 
-	# пока комната не зачищена, проём перекрыт невидимой стеной
-	var blocker := StaticBody2D.new()
-	blocker.name = "Blocker"
-	blocker.collision_layer = Layers.WALL
-	blocker.collision_mask = 0
-	var bshape := CollisionShape2D.new()
-	var brect := RectangleShape2D.new()
-	brect.size = rect.size
-	bshape.shape = brect
-	blocker.add_child(bshape)
-	door.add_child(blocker)
-
 	doors_root.add_child(door)
 	_doors[dir] = door
-	# в стене появляется проём под новую дверь
-	_rebuild_wall_side(dir)
 
 func _refresh_doors() -> void:
 	## Появляются двери, которые ранее были скрыты (например, в секрет).
@@ -260,6 +249,7 @@ func _build_obstacles() -> void:
 		visual.position = -size / 2.0
 		body.add_child(visual)
 		add_child(body)
+		_obstacle_rects.append(Rect2(pos - size / 2.0, size))
 
 func _is_near_door(pos: Vector2) -> bool:
 	for dir in DOOR_DIRS:
@@ -268,9 +258,25 @@ func _is_near_door(pos: Vector2) -> bool:
 			return true
 	return false
 
+func _physics_process(_delta: float) -> void:
+	## Надёжный переход через дверь: проверяем перекрытие каждый кадр,
+	## а не только в момент body_entered (иначе можно застрять, если игрок
+	## уже стоял в проёме, когда комната зачистилась и дверь открылась).
+	if not _cleared or _transitioning:
+		return
+	for dir in _doors:
+		var door: Area2D = _doors[dir]
+		for body in door.get_overlapping_bodies():
+			if body.is_in_group("player"):
+				_on_door_body_entered(body, dir)
+				return
+
 func _on_door_body_entered(body: Node2D, dir: Vector2i) -> void:
 	## Переход в соседнюю комнату. Дверь закрыта, пока в комнате есть враги.
+	if _transitioning:
+		return
 	if body.is_in_group("player") and _cleared:
+		_transitioning = true
 		GameState.go_to_cell(grid_pos + dir)
 
 func _spawn_pedestal() -> void:
@@ -323,8 +329,7 @@ func _spawn_enemies() -> void:
 	var count := rng.randi_range(4, 7) if cursed else rng.randi_range(2, 5)
 	for i in count:
 		var e := pool[rng.randi_range(0, pool.size() - 1)].instantiate()
-		e.position = Vector2(rng.randf_range(WALL * 2, ROOM.x - WALL * 2),
-			rng.randf_range(WALL * 2, ROOM.y - WALL * 2))
+		e.position = _free_spawn_pos(rng)
 		if cursed:
 			# проклятая комната: враги крепче и бьют больнее
 			e.hp = e.hp * 1.5
@@ -373,6 +378,9 @@ func _on_enemy_died() -> void:
 func _check_cleared() -> void:
 	if _cleared:
 		return
+	# отложенный вызов мог прийти уже после смены сцены
+	if not is_inside_tree():
+		return
 	var alive := get_tree().get_nodes_in_group("enemies")
 	# считаем только живых (не помеченных на удаление)
 	for e in alive:
@@ -384,13 +392,30 @@ func _check_cleared() -> void:
 	_open_doors()
 
 func _open_doors() -> void:
-	## Зачистка комнаты открывает двери: проём подсвечивается,
-	## а перекрывающая его невидимая стена убирается.
+	## Зачистка комнаты открывает двери: в стене появляется проём,
+	## сам проём подсвечивается.
 	for dir in _doors:
 		var door: Area2D = _doors[dir]
 		var visual := door.get_node_or_null("Visual") as ColorRect
 		if visual != null:
 			visual.color = Color("d8c46a")   # грязно-жёлтый: открыто
-		var blocker := door.get_node_or_null("Blocker")
-		if blocker != null:
-			blocker.queue_free()
+		_rebuild_wall_side(dir)
+
+func _free_spawn_pos(rng: RandomNumberGenerator) -> Vector2:
+	## Свободная точка внутри комнаты: не в стенах и не внутри препятствий,
+	## иначе враг может застрять и комната никогда не зачистится.
+	var margin := WALL + 16.0
+	for attempt in 30:
+		var p := Vector2(
+			rng.randf_range(margin, ROOM.x - margin),
+			rng.randf_range(margin, ROOM.y - margin))
+		if _is_free_point(p):
+			return p
+	return Vector2(ROOM / 2.0)
+
+func _is_free_point(p: Vector2) -> bool:
+	var radius := 14.0
+	for r in _obstacle_rects:
+		if r.grow(radius).has_point(p):
+			return false
+	return true
