@@ -4,4 +4,5 @@ extends Node2D
 
 func _ready() -> void:
 	GameState.hp = GameState.max_hp
-	get_tree().change_scene_to_file(GameState.SCENE_ROOM)
+	# откладываем смену сцены: _ready вызывается во время добавления детей в дерево
+	get_tree().change_scene_to_file.call_deferred(GameState.SCENE_ROOM)

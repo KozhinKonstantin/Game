@@ -78,9 +78,20 @@ func _spawn_enemies() -> void:
 		add_child(e)
 
 func _on_enemy_died() -> void:
-	if get_tree().get_nodes_in_group("enemies").is_empty() and not _cleared:
-		_cleared = true
-		_open_doors()
+	# вызывается из tree_exited: враг ещё может числиться в дереве,
+	# поэтому проверяем через следующий кадр
+	_check_cleared.call_deferred()
+
+func _check_cleared() -> void:
+	if _cleared:
+		return
+	var alive := get_tree().get_nodes_in_group("enemies")
+	# считаем только живых (не помеченных на удаление)
+	for e in alive:
+		if is_instance_valid(e) and not e.is_queued_for_deletion():
+			return
+	_cleared = true
+	_open_doors()
 
 func _open_doors() -> void:
 	# заглушка: позже тут будут спрайты дверей + проходимые collision

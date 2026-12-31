@@ -1,6 +1,8 @@
 # Godot / пиксель-арт кэш и артефакты
 .godot/
 *.import.tmp
+# Godot 4.4+: .uid генерируются автоматически, в git не нужны
+*.uid
 export_presets.cfg
 
 # ОС

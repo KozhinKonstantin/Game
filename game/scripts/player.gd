@@ -6,7 +6,7 @@ extends CharacterBody2D
 @export var speed := 130.0
 @export var shoot_cooldown := 0.25
 @export var bullet_scene: PackedScene
-@onready var sprite: Node2D = get_node_or_null("AnimatedSprite2D") or get_node_or_null("Sprite")
+@onready var sprite: Node2D = get_node_or_null("AnimatedSprite2D") if has_node("AnimatedSprite2D") else get_node_or_null("Sprite")
 
 var _shoot_timer := 0.0
 
