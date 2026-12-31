@@ -71,7 +71,8 @@ func go_to_cell(cell: Vector2i) -> void:
 	entry_dir = current_cell - cell   # направление «назад», т.е. к двери входа
 	current_cell = cell
 	save_run()
-	get_tree().change_scene_to_file(SCENE_ROOM)
+	# смену сцены откладываем: go_to_cell вызывается из физического колбэка двери
+	get_tree().change_scene_to_file.call_deferred(SCENE_ROOM)
 
 func heal(amount: int) -> void:
 	hp = mini(hp + amount, max_hp)
@@ -81,7 +82,7 @@ func take_damage(amount: int) -> void:
 	hp = maxi(hp - amount, 0)
 	hp_changed.emit(hp, max_hp)
 	if hp == 0:
-		get_tree().change_scene_to_file(SCENE_GAME_OVER)
+		get_tree().change_scene_to_file.call_deferred(SCENE_GAME_OVER)
 
 func add_item(id: String) -> void:
 	if id not in owned_items:
@@ -115,7 +116,7 @@ func next_floor() -> void:
 	entry_dir = Vector2i.ZERO
 	_generate_floor()
 	save_run()
-	get_tree().change_scene_to_file(SCENE_ROOM)
+	get_tree().change_scene_to_file.call_deferred(SCENE_ROOM)
 
 # --- save/load ---
 

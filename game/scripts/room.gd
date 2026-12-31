@@ -29,6 +29,7 @@ const DOOR_DIRS := {
 var _layout: Dictionary = {}              # весь этаж (Vector2i -> RoomType)
 var _cleared := false
 var _doors: Dictionary = {}               # Vector2i (направление) -> Area2D
+var _wall_sides: Dictionary = {}          # Vector2i (направление) -> Node2D
 var _particles: Node2D
 var _camera: Camera2D
 
@@ -74,15 +75,25 @@ func _build_walls() -> void:
 	add_child(walls)
 	# пол
 	_add_rect(walls, Rect2(0, 0, ROOM.x, ROOM.y), Color("3a3f2b"))   # грязно-болотный
-	# 4 стены
-	_add_rect(walls, Rect2(0, 0, ROOM.x, WALL), Color("5c4a2e"))     # ржавчина/бетон
-	_add_rect(walls, Rect2(0, ROOM.y - WALL, ROOM.x, WALL), Color("5c4a2e"))
-	_add_rect(walls, Rect2(0, 0, WALL, ROOM.y), Color("5c4a2e"))
-	_add_rect(walls, Rect2(ROOM.x - WALL, 0, WALL, ROOM.y), Color("5c4a2e"))
+	# 4 стены; в сторонах, где есть дверь, оставляем проём
+	for dir in DOOR_DIRS:
+		_build_wall_side(walls, dir)
+
+func _build_wall_side(walls: Node2D, dir: Vector2i) -> void:
+	## Строит (или перестраивает) одну сторону стены с учётом проёма под дверь.
+	if _wall_sides.has(dir):
+		var old: Node2D = _wall_sides[dir]
+		if is_instance_valid(old):
+			old.queue_free()
+		_wall_sides.erase(dir)
+	var side := Node2D.new()
+	side.name = "Wall_" + DOOR_DIRS[dir]
+	walls.add_child(side)
+	_wall_sides[dir] = side
 	# коллизии стен: StaticBody2D на слое WALL, чтобы о них упирались
 	# игрок, враги и гасились пули обеих сторон.
-	for r in [Rect2(0,0,ROOM.x,WALL), Rect2(0,ROOM.y-WALL,ROOM.x,WALL),
-			Rect2(0,0,WALL,ROOM.y), Rect2(ROOM.x-WALL,0,WALL,ROOM.y)]:
+	for r in _wall_rects(dir):
+		_add_rect(side, r, Color("5c4a2e"))   # ржавчина/бетон
 		var body := StaticBody2D.new()
 		body.collision_layer = Layers.WALL
 		body.collision_mask = 0
@@ -93,7 +104,47 @@ func _build_walls() -> void:
 		shape.shape = rect
 		body.position = Vector2(r.position) + Vector2(r.size) / 2.0
 		body.add_child(shape)
-		walls.add_child(body)
+		side.add_child(body)
+
+func _wall_rects(dir: Vector2i) -> Array[Rect2]:
+	## Прямоугольники одной стены; если в ней дверь — два отрезка по краям проёма.
+	var half := DOOR_SIZE / 2.0
+	var cx := ROOM.x / 2.0
+	var cy := ROOM.y / 2.0
+	var has_door := _has_door(dir)
+	match dir:
+		Vector2i.UP:
+			if has_door:
+				return [Rect2(0, 0, cx - half, WALL), Rect2(cx + half, 0, cx - half, WALL)]
+			return [Rect2(0, 0, ROOM.x, WALL)]
+		Vector2i.DOWN:
+			if has_door:
+				return [Rect2(0, ROOM.y - WALL, cx - half, WALL), Rect2(cx + half, ROOM.y - WALL, cx - half, WALL)]
+			return [Rect2(0, ROOM.y - WALL, ROOM.x, WALL)]
+		Vector2i.LEFT:
+			if has_door:
+				return [Rect2(0, 0, WALL, cy - half), Rect2(0, cy + half, WALL, cy - half)]
+			return [Rect2(0, 0, WALL, ROOM.y)]
+		Vector2i.RIGHT:
+			if has_door:
+				return [Rect2(ROOM.x - WALL, 0, WALL, cy - half), Rect2(ROOM.x - WALL, cy + half, WALL, cy - half)]
+			return [Rect2(ROOM.x - WALL, 0, WALL, ROOM.y)]
+	return []
+
+func _has_door(dir: Vector2i) -> bool:
+	## Есть ли дверь в эту сторону: сосед в layout и (для секрета) разблокирован.
+	var neighbor := grid_pos + dir
+	if not _layout.has(neighbor):
+		return false
+	if _layout[neighbor] == FloorGenerator.RoomType.SECRET and not GameState.is_secret_unlocked():
+		return false
+	return true
+
+func _rebuild_wall_side(dir: Vector2i) -> void:
+	var walls := get_node_or_null("Walls")
+	if walls == null:
+		return
+	_build_wall_side(walls, dir)
 
 func _add_rect(parent: Node, rect: Rect2, color: Color) -> void:
 	var c := ColorRect.new()
@@ -125,10 +176,7 @@ func _build_doors() -> void:
 func _add_door(dir: Vector2i, doors_root: Node) -> void:
 	if _doors.has(dir):
 		return
-	var neighbor := grid_pos + dir
-	if not _layout.has(neighbor):
-		return
-	if _layout[neighbor] == FloorGenerator.RoomType.SECRET and not GameState.is_secret_unlocked():
+	if not _has_door(dir):
 		return
 	var door := Area2D.new()
 	door.name = DOOR_DIRS[dir]
@@ -152,8 +200,22 @@ func _add_door(dir: Vector2i, doors_root: Node) -> void:
 	visual.position = -rect.size / 2.0
 	door.add_child(visual)
 
+	# пока комната не зачищена, проём перекрыт невидимой стеной
+	var blocker := StaticBody2D.new()
+	blocker.name = "Blocker"
+	blocker.collision_layer = Layers.WALL
+	blocker.collision_mask = 0
+	var bshape := CollisionShape2D.new()
+	var brect := RectangleShape2D.new()
+	brect.size = rect.size
+	bshape.shape = brect
+	blocker.add_child(bshape)
+	door.add_child(blocker)
+
 	doors_root.add_child(door)
 	_doors[dir] = door
+	# в стене появляется проём под новую дверь
+	_rebuild_wall_side(dir)
 
 func _refresh_doors() -> void:
 	## Появляются двери, которые ранее были скрыты (например, в секрет).
@@ -322,14 +384,13 @@ func _check_cleared() -> void:
 	_open_doors()
 
 func _open_doors() -> void:
-	## Зачистка комнаты открывает двери: проём подсвечивается.
+	## Зачистка комнаты открывает двери: проём подсвечивается,
+	## а перекрывающая его невидимая стена убирается.
 	for dir in _doors:
 		var door: Area2D = _doors[dir]
 		var visual := door.get_node_or_null("Visual") as ColorRect
 		if visual != null:
 			visual.color = Color("d8c46a")   # грязно-жёлтый: открыто
-
-func _unhandled_input(event: InputEvent) -> void:
-	# отладочный переход по клавише E (позже — через двери)
-	if event.is_action_pressed("ui_accept"):
-		GameState.next_floor()
+		var blocker := door.get_node_or_null("Blocker")
+		if blocker != null:
+			blocker.queue_free()
