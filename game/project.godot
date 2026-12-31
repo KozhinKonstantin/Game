@@ -27,7 +27,6 @@ GameState="*res://autoload/game_state.gd"
 window/size/viewport_width=640
 window/size/viewport_height=360
 window/stretch/mode="viewport"
-window/stretch/aspect="keep"
 
 [input]
 

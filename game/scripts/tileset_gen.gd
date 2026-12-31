@@ -35,9 +35,9 @@ static func _build() -> TileSet:
 		source.create_tile(Vector2i(i, 0))
 	ts.add_source(source, 0)
 
-	# физический слой: коллизии у стен (тайлы 1..3)
-	var phys := TileSetPhysicsSource.new()
-	phys.tile_sets.append(ts)
+	# физический слой: коллизии у стен (тайлы 1..3).
+	# ВАЖНО: collision_layer должен быть НЕZERO, иначе TileMapLayer
+	# не генерирует коллизионные тела (проверено в исходниках Godot).
 	ts.add_physics_layer(0)
 	ts.set_physics_layer_collision_layer(0, Layers.WALL)
 	ts.set_physics_layer_collision_mask(0, 0)
