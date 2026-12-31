@@ -288,9 +288,9 @@ func _build_obstacles() -> void:
 		body.add_to_group("walls")
 		body.position = pos
 		var shape := CollisionShape2D.new()
-		var rect := RectangleShape2D.new()
-		rect.size = size
-		shape.shape = rect
+		var rect_shape := RectangleShape2D.new()
+		rect_shape.size = size
+		shape.shape = rect_shape
 		body.add_child(shape)
 		var visual := ColorRect.new()
 		visual.color = Color("4a3f2b")   # ржавый бетон
@@ -298,7 +298,7 @@ func _build_obstacles() -> void:
 		visual.position = -size / 2.0
 		body.add_child(visual)
 		add_child(body)
-		_obstacle_rects.append(rect)
+		_obstacle_rects.append(Rect2(pos - size / 2.0, size))
 
 func _is_near_door(pos: Vector2) -> bool:
 	for dir in DOOR_DIRS:
