@@ -8,6 +8,7 @@ extends Node2D
 @export var grid_pos := Vector2i.ZERO     # позиция комнаты на сетке этажа
 @export var player_scene: PackedScene
 @export var enemy_scene: PackedScene      # заготовка: жук
+const HUD_SCENE := preload("res://scenes/hud.tscn")
 
 const ROOM := Vector2i(640, 360)          # размер экрана
 const WALL := 32                          # толщина стены в пикселях
@@ -35,6 +36,7 @@ func _ready() -> void:
 	_build_walls()
 	_build_doors()
 	_spawn_player()
+	add_child(HUD_SCENE.instantiate())
 	if room_type == FloorGenerator.RoomType.NORMAL or room_type == FloorGenerator.RoomType.CURSED:
 		if _cleared:
 			_open_doors()
