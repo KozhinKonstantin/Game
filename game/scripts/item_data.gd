@@ -16,3 +16,7 @@ enum Kind { PASSIVE, ACTIVE }
 @export var speed_bonus := 0.0
 @export var range_bonus := 0.0        # lifetime пульса, сек
 @export var hp_bonus := 0             # в половинках сердец
+# --- модификаторы выстрела ---
+@export var shot_count := 0           # сколько ДОПОЛНИТЕЛЬНЫХ снарядов за выстрел
+@export var spread_degrees := 0.0     # угол веера между крайними снарядами, градусы
+@export var piercing := false         # пули прошивают врагов насквозь

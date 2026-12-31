@@ -12,6 +12,7 @@ signal boss_defeated
 @export var spawn_interval := 4.0
 @export var charge_interval := 6.0
 @export var contact_damage := 1.0
+@export var aggro_delay := 1.5        # пауза после входа игрока в комнату, сек
 @onready var sprite: Node2D = get_node_or_null("Sprite")
 
 const BEETLE_SCENE := preload("res://scenes/beetle.tscn")
@@ -25,15 +26,25 @@ var _spawn_timer := spawn_interval
 var _charge_timer := charge_interval
 var _charge_time := 0.0
 var _charge_dir := Vector2.ZERO
+var _aggro_timer := 0.0
 
 func _ready() -> void:
 	add_to_group("enemies")
 	add_to_group("boss")
 	_player = get_tree().get_first_node_in_group("player")
+	_aggro_timer = aggro_delay
 
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(_player):
 		return
+
+	# «пробуждение»: босс не действует первое время
+	if _aggro_timer > 0.0:
+		_aggro_timer -= delta
+		velocity = Vector2.ZERO
+		scale = Vector2.ONE * (1.0 + 0.05 * sin(_aggro_timer * 10.0))
+		return
+	scale = Vector2.ONE
 
 	_spawn_timer -= delta
 	if _spawn_timer <= 0.0:
@@ -82,6 +93,8 @@ func _spawn_minions() -> void:
 func take_damage(dmg: float) -> void:
 	hp -= dmg
 	_flash()
+	if get_parent() != null and get_parent().has_method("show_damage_number"):
+		get_parent().show_damage_number(global_position, dmg)
 	if hp <= 0.0:
 		_die()
 

@@ -8,18 +8,28 @@ extends CharacterBody2D
 @export var wave_frequency := 4.0    # частота колебаний, рад/сек
 @export var contact_damage := 1.0
 @export var heart_drop_chance := 0.2
+@export var aggro_delay := 1.2        # пауза после входа игрока в комнату, сек
 @onready var sprite: Node2D = get_node_or_null("Sprite")
 
 const HEART_SCENE := preload("res://scenes/heart.tscn")
 
 var _player: Node2D
 var _time := 0.0
+var _aggro_timer := 0.0
 
 func _ready() -> void:
 	add_to_group("enemies")
 	_player = get_tree().get_first_node_in_group("player")
+	_aggro_timer = aggro_delay
 
 func _physics_process(delta: float) -> void:
+	# «пробуждение»: враг не действует первое время, чтобы игрок успел сориентироваться
+	if _aggro_timer > 0.0:
+		_aggro_timer -= delta
+		velocity = Vector2.ZERO
+		scale = Vector2.ONE * (1.0 + 0.08 * sin(_aggro_timer * 12.0))
+		return
+	scale = Vector2.ONE
 	if not is_instance_valid(_player):
 		return
 	_time += delta
@@ -40,9 +50,14 @@ func _physics_process(delta: float) -> void:
 func take_damage(dmg: float) -> void:
 	hp -= dmg
 	_flash()
+	_show_damage_number(dmg)
 	if hp <= 0.0:
 		_drop_heart()
 		queue_free()
+
+func _show_damage_number(dmg: float) -> void:
+	if get_parent() != null and get_parent().has_method("show_damage_number"):
+		get_parent().show_damage_number(global_position, dmg)
 
 func _drop_heart() -> void:
 	if get_parent() != null and get_parent().has_method("_on_enemy_died_blood"):

@@ -7,6 +7,9 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		get_window().grab_focus()
 		DisplayServer.window_move_to_foreground()
+		# старт сразу на весь экран (максимизированное окно без рамок);
+		# F11 переключает полноэкранный режим
+		get_window().mode = Window.MODE_MAXIMIZED
 
 	var backdrop := ColorRect.new()
 	backdrop.color = Color("1a1d14")
@@ -25,7 +28,7 @@ func _ready() -> void:
 	add_child(title)
 
 	var hint := Label.new()
-	hint.text = "Enter — начать    Esc — выход"
+	hint.text = "Enter — начать    Esc — выход    F11 — во весь экран"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hint.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -69,7 +72,9 @@ func _on_quit_pressed() -> void:
 	get_tree().quit()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
+	if event is InputEventKey and event.pressed and event.keycode == KEY_F11:
+		GameState.toggle_fullscreen()
+	elif event.is_action_pressed("ui_cancel"):
 		_on_quit_pressed()
 	elif event.is_action_pressed("ui_accept"):
 		_on_start_pressed()

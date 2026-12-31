@@ -15,6 +15,7 @@ const HUD_SCENE := preload("res://scenes/hud.tscn")
 const PEDESTAL_SCENE := preload("res://scenes/pedestal.tscn")
 const FLOOR_EXIT_SCENE := preload("res://scenes/floor_exit.tscn")
 const PARTICLES_SCENE := preload("res://scenes/particles.tscn")
+const DESTRUCTIBLE_SCENE := preload("res://scenes/destructible.tscn")
 
 const ROOM := Vector2i(640, 360)          # размер экрана
 const WALL := 32                          # толщина стены в пикселях
@@ -233,6 +234,15 @@ func _build_obstacles() -> void:
 			continue
 		if _is_near_door(pos):
 			continue
+		# часть препятствий — разрушаемые ящики/камни
+		if rng.randf() < 0.45:
+			var d := DESTRUCTIBLE_SCENE.instantiate()
+			d.object_size = size
+			d.object_color = Color("6a5233" if rng.randf() < 0.5 else "5a5a52")
+			d.position = pos
+			add_child(d)
+			_obstacle_rects.append(Rect2(pos - size / 2.0, size))
+			continue
 		var body := StaticBody2D.new()
 		body.collision_layer = Layers.WALL
 		body.collision_mask = 0
@@ -345,6 +355,21 @@ func _spawn_heart_at(pos: Vector2) -> void:
 func _on_enemy_died_blood(pos: Vector2) -> void:
 	if _particles != null:
 		_particles.spawn_blood(pos)
+
+func _on_destructible_broken(pos: Vector2, color: Color) -> void:
+	## Разрушаемый объект сломан: обломки и лёгкая тряска экрана.
+	if _particles != null:
+		_particles.spawn_debris(pos, color)
+	shake_camera(1.5)
+
+func show_damage_number(pos: Vector2, amount: float, is_player := false) -> void:
+	## Всплывающие числа урона: по врагам — жёлтые, по игроку — крупные красные.
+	if _particles == null:
+		return
+	if is_player:
+		_particles.spawn_damage_number(pos, amount, Color("ff5a4f"), 13)
+	else:
+		_particles.spawn_damage_number(pos, amount, Color("ffe08a"), 10)
 
 func shake_camera(intensity: float, duration: float = 0.15) -> void:
 	## Тряска экрана: вызывается врагами/боссом при попаданиях и смерти.

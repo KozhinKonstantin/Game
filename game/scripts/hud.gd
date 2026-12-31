@@ -17,12 +17,37 @@ const MAP_COLORS := {
 	FloorGenerator.RoomType.SECRET: Color("4a3a6a"),
 }
 
+const BASE_DAMAGE := 3.4            # зерно дефолтов player.gd — для отображения без сцены игрока
+const BASE_SHOOT_COOLDOWN := 0.25
+const BASE_SPEED := 130.0
+const BASE_RANGE := 2.0
+
+var _hurt_flash: ColorRect
+
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	GameState.hp_changed.connect(_on_hp_changed)
+	GameState.stats_changed.connect(queue_redraw)
+	GameState.player_hurt.connect(_on_player_hurt)
 	queue_redraw()
 	_build_save_button()
+	_build_hurt_flash()
+
+func _build_hurt_flash() -> void:
+	## Красная вспышка по краям экрана, когда игрок получает урон.
+	_hurt_flash = ColorRect.new()
+	_hurt_flash.color = Color(0.85, 0.1, 0.1, 0.0)
+	_hurt_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hurt_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_hurt_flash)
+
+func _on_player_hurt(_amount: int) -> void:
+	if _hurt_flash == null:
+		return
+	_hurt_flash.color.a = 0.4
+	var t := create_tween()
+	t.tween_property(_hurt_flash, "color:a", 0.0, 0.35)
 
 func _build_save_button() -> void:
 	## Кнопка сохранения в левом нижнем углу (F5 тоже работает).
@@ -42,11 +67,15 @@ func _on_hp_changed(_new_hp: int, _max_hp: int) -> void:
 	queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and event.keycode == KEY_F5:
-		GameState.save_run()
+	if event is InputEventKey and event.pressed:
+		if event.keycode == KEY_F5:
+			GameState.save_run()
+		elif event.keycode == KEY_F11:
+			GameState.toggle_fullscreen()
 
 func _draw() -> void:
 	_draw_hearts()
+	_draw_stats()
 	_draw_floor_label()
 	_draw_minimap()
 
@@ -86,6 +115,88 @@ func _draw_heart(center: Vector2, color: Color, half: bool) -> void:
 			center + Vector2(0, s),
 		])
 		draw_colored_polygon(pts, color)
+
+func _draw_stats() -> void:
+	## Панель характеристик слева: иконка + цифра.
+	## Значения берутся из игрока в сцене, фолбэк — базовые константы.
+	var font := ThemeDB.fallback_font
+	var p := get_tree().get_first_node_in_group("player")
+	var dmg := BASE_DAMAGE + GameState.dmg_bonus
+	var rate := 1.0 / maxf(BASE_SHOOT_COOLDOWN, 0.01) + GameState.firerate_bonus
+	var spd := BASE_SPEED + GameState.speed_bonus
+	var rng_val := BASE_RANGE + GameState.range_bonus
+	if p != null:
+		dmg = p.damage + GameState.dmg_bonus
+		rate = 1.0 / maxf(p.shoot_cooldown, 0.01) + GameState.firerate_bonus
+		spd = p.speed + GameState.speed_bonus
+		rng_val = p.bullet_lifetime + GameState.range_bonus
+	var shots := 1 + GameState.shot_count_bonus
+
+	var x := 8.0
+	var y := 40.0
+	var step := 15.0
+	# подложка панели
+	draw_rect(Rect2(x - 2, y - 12, 82, step * 5 + 6), Color(0, 0, 0, 0.35))
+	var text_color := Color("efe6d0")
+
+	# урон — красный кинжал
+	_icon_dagger(Vector2(x + 6, y - 4))
+	draw_string(font, Vector2(x + 16, y), "%.1f" % dmg,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 10, text_color)
+	# скорострельность — жёлтая шеврон-стрелка
+	_icon_firerate(Vector2(x + 6, y + step - 4))
+	draw_string(font, Vector2(x + 16, y + step), "%.1f/сек" % rate,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 10, text_color)
+	# скорость — зелёная молния
+	_icon_speed(Vector2(x + 6, y + step * 2 - 4))
+	draw_string(font, Vector2(x + 16, y + step * 2), "%d" % int(round(spd)),
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 10, text_color)
+	# дальность — голубая стрела
+	_icon_range(Vector2(x + 6, y + step * 3 - 4))
+	draw_string(font, Vector2(x + 16, y + step * 3), "%.1f c" % rng_val,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 10, text_color)
+	# снаряды — оранжевые точки
+	_icon_shots(Vector2(x + 6, y + step * 4 - 4))
+	var shots_text := "x%d" % shots
+	if GameState.piercing:
+		shots_text += " прошив"
+	draw_string(font, Vector2(x + 16, y + step * 4), shots_text,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 10, text_color)
+
+func _icon_dagger(c: Vector2) -> void:
+	draw_colored_polygon(PackedVector2Array([
+		c + Vector2(-1.5, -5), c + Vector2(1.5, -5),
+		c + Vector2(2.5, 1), c + Vector2(0, 5), c + Vector2(-2.5, 1),
+	]), Color("e05a4f"))
+
+func _icon_firerate(c: Vector2) -> void:
+	var col := Color("e8c84a")
+	draw_colored_polygon(PackedVector2Array([
+		c + Vector2(-4, -4), c + Vector2(0, 0), c + Vector2(-4, 4),
+		c + Vector2(-2, 4), c + Vector2(2, 0), c + Vector2(-2, -4),
+	]), col)
+	draw_colored_polygon(PackedVector2Array([
+		c + Vector2(1, -4), c + Vector2(5, 0), c + Vector2(1, 4),
+		c + Vector2(3, 4), c + Vector2(7, 0), c + Vector2(3, -4),
+	]), col)
+
+func _icon_speed(c: Vector2) -> void:
+	draw_colored_polygon(PackedVector2Array([
+		c + Vector2(2, -6), c + Vector2(-3, 1), c + Vector2(-0.5, 1),
+		c + Vector2(-2, 6), c + Vector2(3, -1), c + Vector2(0.5, -1),
+	]), Color("7ad05a"))
+
+func _icon_range(c: Vector2) -> void:
+	var col := Color("6ab8d8")
+	draw_line(c + Vector2(-5, 0), c + Vector2(3, 0), col, 1.5)
+	draw_colored_polygon(PackedVector2Array([
+		c + Vector2(1, -3), c + Vector2(5, 0), c + Vector2(1, 3),
+	]), col)
+
+func _icon_shots(c: Vector2) -> void:
+	var col := Color("e8944a")
+	for off in [-4.0, 0.0, 4.0]:
+		draw_circle(c + Vector2(off, 0), 1.6, col)
 
 func _draw_floor_label() -> void:
 	var font := ThemeDB.fallback_font

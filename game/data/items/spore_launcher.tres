@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "spore_launcher"
+title = "Споровая установка"
+description = "Разрывной залп: 5 снарядов широким веером (60°), но медленнее."
+kind = 0
+shot_count = 4
+spread_degrees = 60.0
+firerate_bonus = -1.5

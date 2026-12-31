@@ -52,15 +52,29 @@ func take_damage(amount: float) -> void:
 	if _invuln > 0.0:
 		return
 	_invuln = invuln_time
-	GameState.take_damage(maxi(1, int(round(amount))))
+	var dmg := maxi(1, int(round(amount)))
+	# крупное красное число урона над игроком
+	if get_parent() != null and get_parent().has_method("show_damage_number"):
+		get_parent().show_damage_number(global_position, dmg, true)
+	GameState.take_damage(dmg)
 
 func _spawn_bullet(dir: Vector2) -> void:
-	var b := bullet_scene.instantiate()
-	b.global_position = global_position + dir * 10.0
-	b.direction = dir
-	b.damage = damage + GameState.dmg_bonus
-	b.lifetime = bullet_lifetime + GameState.range_bonus
-	get_tree().current_scene.add_child(b)
+	## Один выстрел может быть мультишра/веером (зависит от предметов).
+	var count := 1 + GameState.shot_count_bonus
+	var base_angle := dir.angle()
+	for i in count:
+		var b := bullet_scene.instantiate()
+		b.global_position = global_position + dir * 10.0
+		var angle := base_angle
+		if count > 1:
+			# равномерный веер: от -spread/2 до +spread/2
+			angle += lerpf(-GameState.spread_angle / 2.0, GameState.spread_angle / 2.0,
+				float(i) / float(count - 1))
+		b.direction = Vector2.RIGHT.rotated(angle)
+		b.damage = damage + GameState.dmg_bonus
+		b.lifetime = bullet_lifetime + GameState.range_bonus
+		b.piercing = GameState.piercing
+		get_tree().current_scene.add_child(b)
 
 func _play_dir(input: Vector2, vel: Vector2) -> void:
 	# анимации появятся, когда подключите AnimatedSprite2D из Aseprite

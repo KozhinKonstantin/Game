@@ -9,6 +9,8 @@ const SCENE_GAME_OVER := "res://scenes/game_over.tscn"
 const SAVE_PATH := "user://run_save.json"
 
 signal hp_changed(new_hp: int, max_hp: int)
+signal stats_changed                     # предметы/загрузка изменили статы — HUD перерисовать
+signal player_hurt(amount: int)          # игрок получил урон (красная вспышка экрана)
 
 var max_hp := 6              # в «половинках сердец», как в Айзеке
 var hp := 6
@@ -20,6 +22,10 @@ var dmg_bonus := 0.0
 var firerate_bonus := 0.0     # выстрелов/сек
 var speed_bonus := 0.0
 var range_bonus := 0.0        # lifetime пуль, сек
+# --- модификаторы выстрела ---
+var shot_count_bonus := 0     # доп. снаряды за выстрел
+var spread_angle := 0.0       # угол веера, рад (0 = одиночный выстрел)
+var piercing := false         # пули прошивают врагов
 
 # --- состояние этажа ---
 var layout: Dictionary = {}           # Vector2i -> FloorGenerator.RoomType
@@ -43,12 +49,16 @@ func start_new_run() -> void:
 	firerate_bonus = 0.0
 	speed_bonus = 0.0
 	range_bonus = 0.0
+	shot_count_bonus = 0
+	spread_angle = 0.0
+	piercing = false
 	cleared_cells.clear()
 	taken_pedestals.clear()
 	current_cell = Vector2i.ZERO
 	entry_dir = Vector2i.ZERO
 	_generate_floor()
 	hp_changed.emit(hp, max_hp)
+	stats_changed.emit()
 
 func _generate_floor() -> void:
 	layout = FloorGenerator.generate(_rng)
@@ -81,6 +91,7 @@ func heal(amount: int) -> void:
 func take_damage(amount: int) -> void:
 	hp = maxi(hp - amount, 0)
 	hp_changed.emit(hp, max_hp)
+	player_hurt.emit(amount)
 	if hp == 0:
 		get_tree().change_scene_to_file.call_deferred(SCENE_GAME_OVER)
 
@@ -97,10 +108,16 @@ func apply_item(item: ItemData) -> void:
 	firerate_bonus += item.firerate_bonus
 	speed_bonus += item.speed_bonus
 	range_bonus += item.range_bonus
+	shot_count_bonus += item.shot_count
+	if item.spread_degrees > 0.0:
+		# берём самый широкий веер из предметов
+		spread_angle = maxf(spread_angle, deg_to_rad(item.spread_degrees))
+	piercing = piercing or item.piercing
 	if item.hp_bonus != 0:
 		max_hp = maxi(1, max_hp + item.hp_bonus)
 		hp = clampi(hp + item.hp_bonus, 0, max_hp)
 		hp_changed.emit(hp, max_hp)
+	stats_changed.emit()
 
 func is_pedestal_taken(cell: Vector2i) -> bool:
 	return taken_pedestals.has(cell)
@@ -134,6 +151,9 @@ func save_run() -> void:
 		"firerate_bonus": firerate_bonus,
 		"speed_bonus": speed_bonus,
 		"range_bonus": range_bonus,
+		"shot_count_bonus": shot_count_bonus,
+		"spread_angle": spread_angle,
+		"piercing": piercing,
 		"current_cell": [current_cell.x, current_cell.y],
 		"entry_dir": [entry_dir.x, entry_dir.y],
 		"cleared": _serialize_cells(cleared_cells),
@@ -168,6 +188,9 @@ func load_run() -> bool:
 	firerate_bonus = float(parsed.get("firerate_bonus", 0.0))
 	speed_bonus = float(parsed.get("speed_bonus", 0.0))
 	range_bonus = float(parsed.get("range_bonus", 0.0))
+	shot_count_bonus = int(parsed.get("shot_count_bonus", 0))
+	spread_angle = float(parsed.get("spread_angle", 0.0))
+	piercing = bool(parsed.get("piercing", false))
 	var cc: Array = parsed.get("current_cell", [0, 0])
 	current_cell = Vector2i(int(cc[0]), int(cc[1]))
 	var ed: Array = parsed.get("entry_dir", [0, 0])
@@ -176,7 +199,16 @@ func load_run() -> bool:
 	cleared_cells = _deserialize_cells(parsed.get("cleared", {}))
 	taken_pedestals = _deserialize_cells(parsed.get("taken_pedestals", {}))
 	hp_changed.emit(hp, max_hp)
+	stats_changed.emit()
 	return true
+
+func toggle_fullscreen() -> void:
+	## F11: переключение между полноэкранным режимом и максимизированным окном.
+	var win := get_window()
+	if win.mode == Window.MODE_FULLSCREEN or win.mode == Window.MODE_EXCLUSIVE_FULLSCREEN:
+		win.mode = Window.MODE_MAXIMIZED
+	else:
+		win.mode = Window.MODE_FULLSCREEN
 
 func delete_save() -> void:
 	if has_save():
