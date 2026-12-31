@@ -113,8 +113,7 @@ func _on_pause_quit() -> void:
 
 func _build_walls() -> void:
 	## Пол и стены рисуются TileMapLayer'ами с программным атласом (TilesetGen).
-	## Коллизии стен — физический слой тайлсета (группа "walls" не нужна:
-	## пули и персонажи упираются в физику тайлов).
+	## Коллизия стен — отдельные StaticBody2D (физика TileSet программно не настраивается).
 	var ts := TilesetGen.get_atlas()
 
 	_floor_layer = TileMapLayer.new()
