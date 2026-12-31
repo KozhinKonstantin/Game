@@ -9,6 +9,7 @@ extends Node2D
 @export var player_scene: PackedScene
 @export var enemy_scene: PackedScene      # жук
 @export var enemy_fly_scene: PackedScene  # муха
+@export var enemy_spider_scene: PackedScene  # паук-стрелок
 @export var boss_scene: PackedScene       # личинка-матка
 const HUD_SCENE := preload("res://scenes/hud.tscn")
 const PEDESTAL_SCENE := preload("res://scenes/pedestal.tscn")
@@ -184,6 +185,8 @@ func _spawn_enemies() -> void:
 		pool.append(enemy_scene)
 	if enemy_fly_scene != null:
 		pool.append(enemy_fly_scene)
+	if enemy_spider_scene != null:
+		pool.append(enemy_spider_scene)
 	if pool.is_empty():
 		_cleared = true
 		_open_doors()
@@ -200,6 +203,11 @@ func _spawn_enemies() -> void:
 func _on_enemy_died_blood(pos: Vector2) -> void:
 	if _particles != null:
 		_particles.spawn_blood(pos)
+
+func shake_camera(intensity: float, duration: float = 0.15) -> void:
+	## Тряска экрана: вызывается врагами/боссом при попаданиях и смерти.
+	if _camera != null and _camera.has_method("shake"):
+		_camera.shake(intensity, duration)
 
 func _spawn_boss() -> void:
 	if boss_scene == null:

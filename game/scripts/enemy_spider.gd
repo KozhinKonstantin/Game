@@ -1,0 +1,80 @@
+extends CharacterBody2D
+## Враг-«паук»: держит дистанцию и плюётся кислотой в игрока.
+## Стреляет вражеской пулей (friendly=false), которая бьёт игрока.
+
+@export var hp := 5.0
+@export var speed := 45.0
+@export var keep_distance := 120.0     # дистанция, которую держит
+@export var shoot_interval := 2.2
+@export var contact_damage := 1.0
+@onready var sprite: Node2D = get_node_or_null("Sprite")
+
+const BULLET_SCENE := preload("res://scenes/bullet.tscn")
+const HEART_SCENE := preload("res://scenes/heart.tscn")
+
+var _player: Node2D
+var _shoot_timer := 0.0
+
+func _ready() -> void:
+	add_to_group("enemies")
+	_player = get_tree().get_first_node_in_group("player")
+
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(_player):
+		return
+	var to_player := global_position.direction_to(_player.global_position)
+	var dist := global_position.distance_to(_player.global_position)
+
+	# держим дистанцию: ближе — отступаем, дальше — приближаемся
+	if dist < keep_distance - 20.0:
+		velocity = -to_player * speed
+	elif dist > keep_distance + 20.0:
+		velocity = to_player * speed
+	else:
+		velocity = Vector2.ZERO
+	move_and_slide()
+	if sprite is Sprite2D or sprite is AnimatedSprite2D:
+		sprite.flip_h = to_player.x < 0
+
+	# стрельба
+	_shoot_timer -= delta
+	if _shoot_timer <= 0.0:
+		_shoot_timer = shoot_interval
+		_shoot(to_player)
+
+func _shoot(dir: Vector2) -> void:
+	if BULLET_SCENE == null:
+		return
+	var b := BULLET_SCENE.instantiate()
+	b.global_position = global_position + dir * 12.0
+	b.direction = dir
+	b.friendly = false          # вражеская пуля
+	b.damage = 1.0
+	get_parent().add_child(b)
+
+func take_damage(dmg: float) -> void:
+	hp -= dmg
+	_flash()
+	if hp <= 0.0:
+		_die()
+
+func _die() -> void:
+	if get_parent() != null and get_parent().has_method("_on_enemy_died_blood"):
+		get_parent()._on_enemy_died_blood(global_position)
+	if get_parent() != null and get_parent().has_method("shake_camera"):
+		get_parent().shake_camera(2.5)
+	if randf() < 0.2:
+		var heart := HEART_SCENE.instantiate()
+		heart.global_position = global_position
+		get_parent().add_child(heart)
+	queue_free()
+
+func _flash() -> void:
+	if sprite == null:
+		return
+	var m := CanvasItemMaterial.new()
+	m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	sprite.material = m
+	sprite.modulate = Color(3, 3, 3)
+	var t := create_tween()
+	t.tween_property(sprite, "modulate", Color.WHITE, 0.1)

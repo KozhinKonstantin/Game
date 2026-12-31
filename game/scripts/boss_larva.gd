@@ -89,6 +89,8 @@ func _die() -> void:
 	boss_defeated.emit()
 	if get_parent() != null and get_parent().has_method("_on_enemy_died_blood"):
 		get_parent()._on_enemy_died_blood(global_position)
+	if get_parent() != null and get_parent().has_method("shake_camera"):
+		get_parent().shake_camera(8.0, 0.4)
 	_drop_heart()
 	queue_free()
 
