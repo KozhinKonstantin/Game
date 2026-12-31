@@ -36,6 +36,9 @@ func take_damage(dmg: float) -> void:
 		queue_free()
 
 func _drop_heart() -> void:
+	#的血 и тряска экрана
+	if get_parent() != null and get_parent().has_method("_on_enemy_died_blood"):
+		get_parent()._on_enemy_died_blood(global_position)
 	if randf() < heart_drop_chance:
 		var heart := HEART_SCENE.instantiate()
 		heart.global_position = global_position

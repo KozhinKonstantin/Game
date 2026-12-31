@@ -13,6 +13,7 @@ extends Node2D
 const HUD_SCENE := preload("res://scenes/hud.tscn")
 const PEDESTAL_SCENE := preload("res://scenes/pedestal.tscn")
 const FLOOR_EXIT_SCENE := preload("res://scenes/floor_exit.tscn")
+const PARTICLES_SCENE := preload("res://scenes/particles.tscn")
 
 const ROOM := Vector2i(640, 360)          # размер экрана
 const WALL := 32                          # толщина стены в пикселях
@@ -27,6 +28,8 @@ const DOOR_DIRS := {
 var _layout: Dictionary = {}              # весь этаж (Vector2i -> RoomType)
 var _cleared := false
 var _doors: Dictionary = {}               # Vector2i (направление) -> Area2D
+var _particles: Node2D
+var _camera: Camera2D
 
 func _ready() -> void:
 	# если этаж ещё не сгенерирован (запуск сцены комнаты напрямую) — генерируем
@@ -41,6 +44,8 @@ func _ready() -> void:
 	_build_doors()
 	_spawn_player()
 	add_child(HUD_SCENE.instantiate())
+	_particles = PARTICLES_SCENE.instantiate()
+	add_child(_particles)
 	if room_type == FloorGenerator.RoomType.NORMAL or room_type == FloorGenerator.RoomType.CURSED:
 		if _cleared:
 			_open_doors()
@@ -154,6 +159,14 @@ func _spawn_pedestal() -> void:
 	add_child(ped)
 
 func _spawn_player() -> void:
+	_camera = Camera2D.new()
+	_camera.position_smoothing_enabled = false
+	_camera.limit_left = 0
+	_camera.limit_top = 0
+	_camera.limit_right = ROOM.x
+	_camera.limit_bottom = ROOM.y
+	add_child(_camera)
+	_camera.make_current()
 	if player_scene == null:
 		return
 	var p := player_scene.instantiate()
@@ -183,6 +196,10 @@ func _spawn_enemies() -> void:
 			rng.randf_range(WALL * 2, ROOM.y - WALL * 2))
 		e.tree_exited.connect(_on_enemy_died)   # смерть => проверка зачистки
 		add_child(e)
+
+func _on_enemy_died_blood(pos: Vector2) -> void:
+	if _particles != null:
+		_particles.spawn_blood(pos)
 
 func _spawn_boss() -> void:
 	if boss_scene == null:

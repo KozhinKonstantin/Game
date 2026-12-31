@@ -87,6 +87,8 @@ func take_damage(dmg: float) -> void:
 
 func _die() -> void:
 	boss_defeated.emit()
+	if get_parent() != null and get_parent().has_method("_on_enemy_died_blood"):
+		get_parent()._on_enemy_died_blood(global_position)
 	_drop_heart()
 	queue_free()
 
