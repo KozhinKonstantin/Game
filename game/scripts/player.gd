@@ -5,6 +5,8 @@ extends CharacterBody2D
 
 @export var speed := 130.0
 @export var shoot_cooldown := 0.25
+@export var damage := 3.4
+@export var bullet_lifetime := 2.0
 @export var bullet_scene: PackedScene
 @export var invuln_time := 0.8        # кадры неуязвимости после урона, сек
 @onready var sprite: Node2D = get_node_or_null("AnimatedSprite2D") if has_node("AnimatedSprite2D") else get_node_or_null("Sprite")
@@ -22,7 +24,7 @@ func _physics_process(delta: float) -> void:
 
 	# --- движение ---
 	var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	velocity = input * speed
+	velocity = input * (speed + GameState.speed_bonus)
 	move_and_slide()
 	_play_dir(input, velocity)
 
@@ -30,8 +32,13 @@ func _physics_process(delta: float) -> void:
 	_shoot_timer -= delta
 	var shot := _shot_direction()
 	if shot != Vector2.ZERO and _shoot_timer <= 0.0:
-		_shoot_timer = shoot_cooldown
+		_shoot_timer = _effective_cooldown()
 		_spawn_bullet(shot)
+
+func _effective_cooldown() -> float:
+	## Базовая скорострельность + бонусы предметов (выстрелов/сек).
+	var shots_per_sec := 1.0 / maxf(shoot_cooldown, 0.01) + GameState.firerate_bonus
+	return 1.0 / maxf(shots_per_sec, 0.5)
 
 func _shot_direction() -> Vector2:
 	# с геймпада правый стик даёт аналог сразу; для клавиатуры — 4 действия
@@ -51,6 +58,8 @@ func _spawn_bullet(dir: Vector2) -> void:
 	var b := bullet_scene.instantiate()
 	b.global_position = global_position + dir * 10.0
 	b.direction = dir
+	b.damage = damage + GameState.dmg_bonus
+	b.lifetime = bullet_lifetime + GameState.range_bonus
 	get_tree().current_scene.add_child(b)
 
 func _play_dir(input: Vector2, vel: Vector2) -> void:

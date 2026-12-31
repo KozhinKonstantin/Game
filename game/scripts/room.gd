@@ -10,6 +10,7 @@ extends Node2D
 @export var enemy_scene: PackedScene      # жук
 @export var enemy_fly_scene: PackedScene  # муха
 const HUD_SCENE := preload("res://scenes/hud.tscn")
+const PEDESTAL_SCENE := preload("res://scenes/pedestal.tscn")
 
 const ROOM := Vector2i(640, 360)          # размер экрана
 const WALL := 32                          # толщина стены в пикселях
@@ -46,6 +47,8 @@ func _ready() -> void:
 	else:
 		_cleared = true
 		_open_doors()
+		if room_type == FloorGenerator.RoomType.TREASURE:
+			_spawn_pedestal()
 
 func _build_walls() -> void:
 	var walls := Node2D.new()
@@ -129,6 +132,18 @@ func _on_door_body_entered(body: Node2D, dir: Vector2i) -> void:
 	## Переход в соседнюю комнату. Дверь закрыта, пока в комнате есть враги.
 	if body.is_in_group("player") and _cleared:
 		GameState.go_to_cell(grid_pos + dir)
+
+func _spawn_pedestal() -> void:
+	## В сокровищнице — пьедестал со случайным ещё не взятым предметом.
+	if GameState.is_pedestal_taken(grid_pos):
+		return
+	var item := ItemDB.pick_random(GameState.owned_items)
+	if item == null:
+		return
+	var ped := PEDESTAL_SCENE.instantiate()
+	ped.item = item
+	ped.position = Vector2(ROOM / 2.0)
+	add_child(ped)
 
 func _spawn_player() -> void:
 	if player_scene == null:

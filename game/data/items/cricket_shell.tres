@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cricket_shell"
+title = "Панцирь сверчка"
+description = "Хитин нарастает на коже. +1 сердце."
+kind = 0
+hp_bonus = 2
