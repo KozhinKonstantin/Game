@@ -1,0 +1,33 @@
+extends CharacterBody2D
+## Враг-«жук»: идёт к игроку, таранит. take_damage + white-flash при попадании.
+
+@export var hp := 6.0
+@export var speed := 55.0
+@onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
+
+var _player: Node2D
+
+func _ready() -> void:
+	add_to_group("enemies")
+	_player = get_tree().get_first_node_in_group("player")
+
+func _physics_process(_delta: float) -> void:
+	if is_instance_valid(_player):
+		velocity = global_position.direction_to(_player.global_position) * speed
+		move_and_slide()
+		sprite.flip_h = velocity.x < 0
+
+func take_damage(dmg: float) -> void:
+	hp -= dmg
+	_flash()
+	if hp <= 0.0:
+		# сюда: дроп hearts/ключей по шансу
+		queue_free()
+
+func _flash() -> void:
+	var m := CanvasItemMaterial.new()
+	m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	sprite.material_next = m
+	sprite.modulate = Color(3, 3, 3)      # пересвет = белый флеш
+	var t := create_tween()
+	t.tween_property(sprite, "modulate", Color.WHITE, 0.1)

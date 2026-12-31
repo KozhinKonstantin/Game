@@ -1,0 +1,8 @@
+# Godot / пиксель-арт кэш и артефакты
+.godot/
+*.import.tmp
+export_presets.cfg
+
+# ОС
+.DS_Store
+Thumbs.db
