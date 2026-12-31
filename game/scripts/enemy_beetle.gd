@@ -64,9 +64,11 @@ func _drop_heart() -> void:
 func _flash() -> void:
 	if sprite == null:
 		return
-	var m := CanvasItemMaterial.new()
-	m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	sprite.material = m
+	# материал создаётся один раз и переиспользуется (экономия аллокаций)
+	if sprite.material == null:
+		var m := CanvasItemMaterial.new()
+		m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		sprite.material = m
 	sprite.modulate = Color(3, 3, 3)      # пересвет = белый флеш
 	var t := create_tween()
 	t.tween_property(sprite, "modulate", Color.WHITE, 0.1)

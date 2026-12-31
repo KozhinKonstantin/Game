@@ -17,6 +17,7 @@ const FLOOR_EXIT_SCENE := preload("res://scenes/floor_exit.tscn")
 const PARTICLES_SCENE := preload("res://scenes/particles.tscn")
 const DESTRUCTIBLE_SCENE := preload("res://scenes/destructible.tscn")
 const PAUSE_MENU_SCENE := preload("res://scenes/pause_menu.tscn")
+const CameraShakeScript := preload("res://scripts/camera_shake.gd")
 
 const ROOM := Vector2i(640, 360)          # размер экрана
 const WALL := 32                          # толщина стены в пикселях
@@ -267,6 +268,15 @@ func _build_obstacles() -> void:
 			continue
 		if _is_near_door(pos):
 			continue
+		# не перекрываемся с уже поставленными препятствиями
+		var rect := Rect2(pos - size / 2.0, size).grow(4.0)
+		var overlapped := false
+		for r in _obstacle_rects:
+			if r.intersects(rect):
+				overlapped = true
+				break
+		if overlapped:
+			continue
 		# часть препятствий — разрушаемые ящики/камни
 		if rng.randf() < 0.45:
 			var d := DESTRUCTIBLE_SCENE.instantiate()
@@ -292,7 +302,7 @@ func _build_obstacles() -> void:
 		visual.position = -size / 2.0
 		body.add_child(visual)
 		add_child(body)
-		_obstacle_rects.append(Rect2(pos - size / 2.0, size))
+		_obstacle_rects.append(rect)
 
 func _is_near_door(pos: Vector2) -> bool:
 	for dir in DOOR_DIRS:
@@ -335,7 +345,8 @@ func _spawn_pedestal() -> void:
 	add_child(ped)
 
 func _spawn_player() -> void:
-	_camera = Camera2D.new()
+	# ВАЖНО: именно скрипт camera_shake.gd даёт камере метод shake()
+	_camera = CameraShakeScript.new()
 	_camera.position_smoothing_enabled = false
 	_camera.limit_left = 0
 	_camera.limit_top = 0
@@ -406,7 +417,7 @@ func show_damage_number(pos: Vector2, amount: float, is_player := false) -> void
 
 func shake_camera(intensity: float, duration: float = 0.15) -> void:
 	## Тряска экрана: вызывается врагами/боссом при попаданиях и смерти.
-	if _camera != null and _camera.has_method("shake"):
+	if _camera != null and is_instance_valid(_camera):
 		_camera.shake(intensity, duration)
 
 func _spawn_boss() -> void:

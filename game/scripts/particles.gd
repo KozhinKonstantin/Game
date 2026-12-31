@@ -5,6 +5,7 @@ const PARTICLE_COUNT := 6
 const PARTICLE_LIFETIME := 0.4
 
 var _particles: Array = []
+var _damage_numbers := 0              # счётчик живых чисел урона (лимит на экран)
 
 func _ready() -> void:
 	z_index = 10
@@ -32,6 +33,10 @@ func spawn_debris(pos: Vector2, color: Color) -> void:
 
 func spawn_damage_number(pos: Vector2, amount: float, color: Color, font_size: int = 10) -> void:
 	## Всплывающее число урона: поднимается вверх и тает.
+	# при шквале попаданий (веер, скорострел) не заспамливаем экран
+	if _damage_numbers >= 24:
+		return
+	_damage_numbers += 1
 	var l := Label.new()
 	l.text = str(int(round(amount)))
 	l.add_theme_font_size_override("font_size", font_size)
@@ -45,7 +50,9 @@ func spawn_damage_number(pos: Vector2, amount: float, color: Color, font_size: i
 	t.set_parallel(true)
 	t.tween_property(l, "position:y", l.position.y - 16.0, 0.6)
 	t.tween_property(l, "modulate:a", 0.0, 0.6)
-	t.chain().tween_callback(l.queue_free)
+	t.chain().tween_callback(func() -> void:
+		l.queue_free()
+		_damage_numbers -= 1)
 
 func _process(delta: float) -> void:
 	var to_remove: Array = []

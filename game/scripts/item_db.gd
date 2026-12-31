@@ -1,10 +1,16 @@
 class_name ItemDB
 extends RefCounted
 ## Загрузка всех предметов-мутаций из res://data/items/*.tres.
+## Список кэшируется: папка статична, перечитывать диск на каждый
+## пьедестал незачем.
 
 const ITEMS_DIR := "res://data/items"
 
+static var _cache: Array[ItemData] = []
+
 static func load_all() -> Array[ItemData]:
+	if not _cache.is_empty():
+		return _cache
 	var items: Array[ItemData] = []
 	var dir := DirAccess.open(ITEMS_DIR)
 	if dir == null:
@@ -17,6 +23,7 @@ static func load_all() -> Array[ItemData]:
 		if res is ItemData:
 			items.append(res)
 	items.sort_custom(func(a: ItemData, b: ItemData) -> bool: return a.id < b.id)
+	_cache = items
 	return items
 
 static func pick_random(owned: Array[String]) -> ItemData:

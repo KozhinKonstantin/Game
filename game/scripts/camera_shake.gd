@@ -1,5 +1,7 @@
 extends Camera2D
-## Тряска экрана: вызывается из любого места через CameraShake.shake().
+## Тряска экрана: вызывается из любого места через shake().
+## ВАЖНО: камера создаётся в room.gd именно этим скриптом —
+## обычный Camera2D не имеет метода shake().
 
 var _shake_intensity := 0.0
 var _shake_decay := 0.0
@@ -13,6 +15,9 @@ func shake(intensity: float, duration: float = 0.15) -> void:
 	_shake_decay = duration
 
 func _process(delta: float) -> void:
+	# на паузе не трогаем камеру: tween'ы паузятся, position не должен дёргаться
+	if get_tree().paused:
+		return
 	if _shake_intensity <= 0.0:
 		position = _base_pos
 		return
