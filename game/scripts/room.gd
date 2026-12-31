@@ -9,8 +9,10 @@ extends Node2D
 @export var player_scene: PackedScene
 @export var enemy_scene: PackedScene      # жук
 @export var enemy_fly_scene: PackedScene  # муха
+@export var boss_scene: PackedScene       # личинка-матка
 const HUD_SCENE := preload("res://scenes/hud.tscn")
 const PEDESTAL_SCENE := preload("res://scenes/pedestal.tscn")
+const FLOOR_EXIT_SCENE := preload("res://scenes/floor_exit.tscn")
 
 const ROOM := Vector2i(640, 360)          # размер экрана
 const WALL := 32                          # толщина стены в пикселях
@@ -44,6 +46,12 @@ func _ready() -> void:
 			_open_doors()
 		else:
 			_spawn_enemies()
+	elif room_type == FloorGenerator.RoomType.BOSS:
+		if _cleared:
+			_open_doors()
+			_spawn_floor_exit()
+		else:
+			_spawn_boss()
 	else:
 		_cleared = true
 		_open_doors()
@@ -175,6 +183,25 @@ func _spawn_enemies() -> void:
 			rng.randf_range(WALL * 2, ROOM.y - WALL * 2))
 		e.tree_exited.connect(_on_enemy_died)   # смерть => проверка зачистки
 		add_child(e)
+
+func _spawn_boss() -> void:
+	if boss_scene == null:
+		_cleared = true
+		GameState.mark_cleared(grid_pos)
+		_open_doors()
+		return
+	var boss := boss_scene.instantiate()
+	boss.position = Vector2(ROOM.x / 2.0, ROOM.y / 2.0 - 40.0)
+	boss.tree_exited.connect(_on_enemy_died)
+	add_child(boss)
+
+func _spawn_floor_exit() -> void:
+	## Люк появляется в комнате босса после его смерти.
+	if FLOOR_EXIT_SCENE == null:
+		return
+	var exit := FLOOR_EXIT_SCENE.instantiate()
+	exit.position = Vector2(ROOM / 2.0)
+	add_child(exit)
 
 func _on_enemy_died() -> void:
 	# вызывается из tree_exited: враг ещё может числиться в дереве,
