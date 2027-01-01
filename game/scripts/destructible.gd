@@ -28,16 +28,18 @@ func _ready() -> void:
 	_visual.size = object_size
 	_visual.position = -object_size / 2.0
 	add_child(_visual)
-	# тёмная рамка + «доски», чтобы объект читался как ящик
+	# тёмная рамка + «доски», чтобы объект читался как ящик.
+	# ВАЖНО: координаты дочерних ColorRect — внутри _visual (0..object_size),
+	# а не в глобальных координатах объекта (иначе полоски уезжают влево).
 	var border := ColorRect.new()
 	border.color = object_color.darkened(0.45)
 	border.size = Vector2(object_size.x, 2)
-	border.position = -object_size / 2.0 + Vector2(0, object_size.y / 2.0 - 2)
+	border.position = Vector2(0, object_size.y - 2)      # нижняя тёмная кромка
 	_visual.add_child(border)
 	var plank := ColorRect.new()
 	plank.color = object_color.darkened(0.3)
 	plank.size = Vector2(object_size.x, 2)
-	plank.position = Vector2(0, -1)
+	plank.position = Vector2(0, object_size.y / 2.0 - 1)  # доска по центру
 	_visual.add_child(plank)
 
 func take_damage(dmg: float) -> void:

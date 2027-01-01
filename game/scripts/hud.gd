@@ -45,11 +45,12 @@ func _on_player_hurt(_amount: int) -> void:
 	t.tween_property(_hurt_flash, "color:a", 0.0, 0.35)
 
 func _build_save_button() -> void:
-	## Кнопка сохранения в левом нижнем углу (F5 тоже работает).
+	## Кнопка сохранения в правом нижнем углу (F5 тоже работает).
+	## Правый угол — чтобы не перекрывать подпись «Этаж N» слева внизу.
 	var btn := Button.new()
 	btn.text = "Сохранить"
 	btn.size = Vector2(90, 22)
-	btn.position = Vector2(6, size.y - 28)
+	btn.position = Vector2(size.x - 96, size.y - 28)
 	btn.add_theme_font_size_override("font_size", 10)
 	btn.pressed.connect(_on_save_pressed)
 	btn.mouse_filter = Control.MOUSE_FILTER_STOP

@@ -19,12 +19,14 @@ const DESTRUCTIBLE_SCENE := preload("res://scenes/destructible.tscn")
 const PAUSE_MENU_SCENE := preload("res://scenes/pause_menu.tscn")
 const CameraShakeScript := preload("res://scripts/camera_shake.gd")
 
-const ROOM := Vector2i(640, 360)          # размер экрана
-const WALL := 32                          # толщина стены в пикселях
+# Размер комнаты кратен тайлу (40x22 тайла = 640x352): иначе низ стены
+# и центры дверей не совпадают с сеткой и появляются полосы/смещения.
+const ROOM := Vector2i(640, 352)          # размер комнаты
+const WALL := 32                          # толщина стены в пикселях (2 тайла)
 const TILE := 16                          # тайл тайлсета
 const COLS := ROOM.x / TILE               # 40
 const ROWS := ROOM.y / TILE               # 22 (стены — внешние строки/столбцы)
-const DOOR_SIZE := 64
+const DOOR_SIZE := 64                     # ширина проёма (4 тайла), ровно по центру стены
 const DOOR_DIRS := {
 	Vector2i.UP: "North",
 	Vector2i.DOWN: "South",
@@ -199,15 +201,19 @@ func _wall_rects(dir: Vector2i) -> Array[Rect2]:
 
 func _wall_tile_at(cell: Vector2i) -> int:
 	## ID тайла стены для клетки, либо -1 (проём/воздух).
+	## Проём двери — ровно DOOR_SIZE (4 тайла) по центру стены:
+	## полуинтервал [центр - half, центр + half) в тайлах (без absf-смещения).
 	var x := cell.x
 	var y := cell.y
-	var cx := float(ROOM.x) / 2.0 / TILE   # центр по горизонтали в тайлах
-	var cy := float(ROOM.y) / 2.0 / TILE
-	var half := DOOR_SIZE / 2.0 / TILE     # половина проёма в тайлах
-	var top_open := _is_door_open(Vector2i.UP) and absf(x - cx) < half
-	var bottom_open := _is_door_open(Vector2i.DOWN) and absf(x - cx) < half
-	var left_open := _is_door_open(Vector2i.LEFT) and absf(y - cy) < half
-	var right_open := _is_door_open(Vector2i.RIGHT) and absf(y - cy) < half
+	var cx := COLS / 2                     # центр по горизонтали в тайлах (20)
+	var cy := ROWS / 2                     # центр по вертикали в тайлах (11)
+	var half := DOOR_SIZE / TILE / 2       # половина проёма в тайлах (2)
+	var in_cols := x >= cx - half and x < cx + half
+	var in_rows := y >= cy - half and y < cy + half
+	var top_open := _is_door_open(Vector2i.UP) and in_cols
+	var bottom_open := _is_door_open(Vector2i.DOWN) and in_cols
+	var left_open := _is_door_open(Vector2i.LEFT) and in_rows
+	var right_open := _is_door_open(Vector2i.RIGHT) and in_rows
 
 	var wall_tiles := WALL / TILE
 	var on_top := y < wall_tiles
