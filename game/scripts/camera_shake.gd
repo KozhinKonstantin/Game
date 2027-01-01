@@ -18,10 +18,14 @@ func _process(delta: float) -> void:
 	# на паузе не трогаем камеру: tween'ы паузятся, position не должен дёргаться
 	if get_tree().paused:
 		return
+	# без активной тряски ничего не пишем в position: иначе каждый кадр
+	# инвалидируется transform канваса и экран пересчитывается зря
+	if _shake_intensity <= 0.0:
+		return
+	_shake_intensity = maxf(_shake_intensity - delta * (_shake_intensity / _shake_decay), 0.0)
 	if _shake_intensity <= 0.0:
 		position = _base_pos
 		return
-	_shake_intensity = maxf(_shake_intensity - delta * (_shake_intensity / _shake_decay), 0.0)
 	var offset := Vector2(
 		randf_range(-1.0, 1.0),
 		randf_range(-1.0, 1.0)

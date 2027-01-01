@@ -18,6 +18,7 @@ const MAP_COLORS := {
 }
 
 var _hurt_flash: ColorRect
+var _hurt_tween: Tween
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -31,18 +32,24 @@ func _ready() -> void:
 
 func _build_hurt_flash() -> void:
 	## Красная вспышка по краям экрана, когда игрок получает урон.
+	## Скрыта по умолчанию: невидимый ColorRect не тратит draw call.
 	_hurt_flash = ColorRect.new()
 	_hurt_flash.color = Color(0.85, 0.1, 0.1, 0.0)
 	_hurt_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hurt_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hurt_flash.visible = false
 	add_child(_hurt_flash)
 
 func _on_player_hurt(_amount: int) -> void:
 	if _hurt_flash == null:
 		return
+	_hurt_flash.visible = true
 	_hurt_flash.color.a = 0.4
-	var t := create_tween()
-	t.tween_property(_hurt_flash, "color:a", 0.0, 0.35)
+	if _hurt_tween != null and _hurt_tween.is_valid():
+		_hurt_tween.kill()
+	_hurt_tween = create_tween()
+	_hurt_tween.tween_property(_hurt_flash, "color:a", 0.0, 0.35)
+	_hurt_tween.tween_callback(func() -> void: _hurt_flash.visible = false)
 
 func _build_save_button() -> void:
 	## Кнопка сохранения в правом нижнем углу (F5 тоже работает).

@@ -55,6 +55,9 @@ func spawn_damage_number(pos: Vector2, amount: float, color: Color, font_size: i
 		_damage_numbers -= 1)
 
 func _process(delta: float) -> void:
+	# без частиц не аллоцируем массив каждый кадр
+	if _particles.is_empty():
+		return
 	var to_remove: Array = []
 	for data in _particles:
 		var node: ColorRect = data.node

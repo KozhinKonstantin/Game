@@ -45,6 +45,7 @@ var _transitioning := false
 var _particles: Node2D
 var _camera: Camera2D
 var _pause_menu: CanvasLayer
+var _player: Node2D                        # ссылка на игрока (для дешёвых проверок дверей)
 
 func _ready() -> void:
 	# если этаж ещё не сгенерирован (запуск сцены комнаты напрямую) — генерируем
@@ -370,8 +371,15 @@ func _physics_process(_delta: float) -> void:
 	## уже стоял в проёме, когда комната зачистилась и дверь открылась).
 	if not _cleared or _transitioning:
 		return
+	if not is_instance_valid(_player):
+		return
+	# Дешёвый отсев по расстоянию: физический запрос get_overlapping_bodies()
+	# не дёргаем каждый кадр для всех дверей, только когда игрок рядом с проёмом.
+	var ppos: Vector2 = _player.global_position
 	for dir in _doors:
 		var door: Area2D = _doors[dir]
+		if ppos.distance_squared_to(door.global_position) > DOOR_SIZE * DOOR_SIZE:
+			continue
 		for body in door.get_overlapping_bodies():
 			if body.is_in_group("player"):
 				_on_door_body_entered(body, dir)
@@ -418,6 +426,7 @@ func _spawn_player() -> void:
 	else:
 		p.position = Vector2(ROOM / 2.0)
 	add_child(p)
+	_player = p
 
 func _spawn_enemies() -> void:
 	var pool: Array[PackedScene] = []

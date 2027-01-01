@@ -13,6 +13,7 @@ extends CharacterBody2D
 
 var _shoot_timer := 0.0
 var _invuln := 0.0
+var _current_anim := ""
 
 func _physics_process(delta: float) -> void:
 	# --- i-frames и мигание ---
@@ -82,12 +83,16 @@ func _play_dir(input: Vector2, vel: Vector2) -> void:
 	# анимации появятся, когда подключите AnimatedSprite2D из Aseprite
 	if sprite is AnimatedSprite2D == false:
 		return
+	var anim := "idle"
 	if vel.length() > 10.0:
 		var a := rad_to_deg(input.angle()) # -180..180, 0 = вправо
 		match wrapi(roundi(a / 45.0), 0, 8): # 8 секторов по 45°
-			0: sprite.play("right")
-			1, 2, 3: sprite.play("down")   # вниз на экране = +Y
-			4: sprite.play("left")
-			5, 6, 7: sprite.play("up")
-	else:
-		sprite.play("idle")
+			0: anim = "right"
+			1, 2, 3: anim = "down"   # вниз на экране = +Y
+			4: anim = "left"
+			5, 6, 7: anim = "up"
+	# play() шлёт сигнал animation_changed и трогает состояние каждый вызов —
+	# дёргаем его только при реальной смене направления (иначе 60 раз в секунду)
+	if anim != _current_anim:
+		_current_anim = anim
+		sprite.play(anim)

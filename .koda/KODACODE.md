@@ -18,7 +18,7 @@
 - **HUD** (`game/scripts/hud.gd`): рисуется программно в `_draw()` — сердца, панель статов слева (иконки+цифры, фолбэк — `GameState.BASE_*`), мини-карта, красная вспышка при уроне игрока. F5 — сохранение.
 - **Враги** (`enemy_beetle/fly/spider`, `boss_larva`): у всех есть `aggro_delay` (~1.2–1.5 c) — кулдаун «пробуждения» после входа игрока в комнату. Урон по ним показывает числа через родителя.
 - **Разрушаемые объекты** (`destructible.gd/tscn`): ~45% препятствий комнаты, 10 HP, дроп сердца 10%.
-- **Экран (Godot 4.8)**: фуллскрин и растяжение заданы в `project.godot`: `window/size/mode=3` (fullscreen), `window/stretch/mode="viewport"`, `window/stretch/aspect="keep"` (работает при любом запуске F5/F6). Переключение — **встроенное действие `ui_toggle_fullscreen`** (4.8), привязки F11 и Alt+Enter в `[input]`. Кастомный `GameState.toggle_fullscreen()` удалён — не возвращать!
+- **Экран (Godot 4.8)**: фуллскрин и растяжение заданы в `project.godot`: `window/size/mode=4` (**Exclusive Fullscreen** — borderless mode=3 давал лаги/задержку ввода из-за DWM), `window/stretch/mode="viewport"`, `window/stretch/aspect="keep"`, `window/stretch/scale_mode="integer"` (ровные пиксели), `window/vsync/vsync_mode=1`, `application/run/max_fps=60`. Переключение — **встроенное действие `ui_toggle_fullscreen`** (4.8), привязки F11 и Alt+Enter в `[input]`. Кастомный `GameState.toggle_fullscreen()` удалён — не возвращать!
 
 ## Управление
 WASD — движение, стрелки — стрельба (8 направлений), Enter — следующий этаж (отладка), F5 — сохранение, **F11 / Alt+Enter — фуллскрин** (встроенное действие `ui_toggle_fullscreen`, Godot 4.8), **Esc — пауза** (меню: продолжить / сохранить / выйти в меню).
@@ -52,6 +52,7 @@ WASD — движение, стрелки — стрельба (8 направл
 - **Кнопка «Сохранить» перекрывала «Этаж N»**: перенесена в правый нижний угол (`size.x - 96`).
 - **Игра не растягивалась на весь экран**: добавлены `window/size/mode=3`, `window/stretch/aspect="keep"` в project.godot; ручной `Window.MODE_FULLSCREEN` из title_screen.gd убран.
 - **«Полоска» у ящиков**: в `destructible.gd` border/plank позиционировались как `-object_size/2 + ...` внутри `_visual` (который сам со смещением `-size/2`) → полоска уезжала влево. Теперь локальные координаты `0..object_size`: border внизу (`y = size.y - 2`), plank по центру (`y = size.y/2 - 1`).
+- **Лаги в фуллскрине**: borderless Fullscreen (mode=3) + DWM-композитинг + нецелое масштабирование + неограниченный FPS. Исправлено: mode=4 (Exclusive Fullscreen), `stretch/scale_mode="integer"`, `vsync_mode=1`, `run/max_fps=60`. Пер-кадровые оптимизации: `camera_shake._process` не пишет position без тряски; `player._play_dir` вызывает `sprite.play()` только при смене направления (`_current_anim`); `room._physics_process` отсеивает двери по расстоянию (`_player`, DOOR_SIZE²) перед `get_overlapping_bodies()`; `_hurt_flash` скрыт (visible=false) вне вспышки, `_hurt_tween` переиспользуется (kill перед новым).
 
 ## Бэклог / идеи на будущее
 - Вынести базовые статы игрока (damage, cooldown, speed, lifetime) из player.gd в GameState, чтобы HUD не дублировал константы. — **СДЕЛАНО** (`GameState.BASE_*`).
@@ -66,3 +67,4 @@ WASD — движение, стрелки — стрельба (8 направл
 - **Сессия 2 (звук + баланс)**: добавлен автолоад `Sfx` (синтез 18 звуков, пул, анти-спам), вызовы `Sfx.play()` во всех игровых событиях (игрок, жуки/мухи/пауки, босс, ящики, двери, пьедестал, сердце, люк, меню, game over); `BASE_*` статы перенесены в GameState; +4 предмета (.tres). README/ROADMAP/KODACODE обновлены.
 - **Сессия 3 (фикс запуска + Godot 4.8)**: удалён несуществующий `set_tile_render_layer` (краш при запуске); адаптация под 4.8 — встроенное `ui_toggle_fullscreen` (F11/Alt+Enter в Input Map) вместо кастомного `toggle_fullscreen()`, `Image.create_empty()`. README/KODACODE обновлены.
 - **Сессия 4 (геометрия комнаты + фуллскрин)**: комната 640×352 (40×22 тайла), проём двери ровно 4 тайла по центру стены; ящики без «полоски» (локальные координаты); кнопка «Сохранить» в правый нижний угол; фуллскрин+stretch в project.godot (`window/size/mode=3`, `window/stretch/aspect="keep"`); в docs/ROADMAP.md записан глобальный план (этапы 1–3 + техдолг).
+- **Сессия 5 (лаги в фуллскрине)**: mode=4 (Exclusive Fullscreen), scale_mode="integer", vsync=1, max_fps=60; пер-кадровые оптимизации в camera_shake/player/room/hud. README/KODACODE обновлены.
