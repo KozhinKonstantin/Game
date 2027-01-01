@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "glass_gland"
+title = "Стеклянная железа"
+description = "Хрупкая, но ядовитая. +2 к урону, но -1 сердце."
+kind = 0
+dmg_bonus = 2.0
+hp_bonus = -2

@@ -20,6 +20,7 @@ func _ready() -> void:
 
 func _on_body_entered(body: Node2D) -> void:
 	if body.is_in_group("player") and item != null:
+		Sfx.play("pickup", 0.03)
 		GameState.apply_item(item)
 		GameState.mark_pedestal_taken(GameState.current_cell)
 		queue_free()

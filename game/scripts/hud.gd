@@ -17,11 +17,6 @@ const MAP_COLORS := {
 	FloorGenerator.RoomType.SECRET: Color("4a3a6a"),
 }
 
-const BASE_DAMAGE := 3.4            # зерно дефолтов player.gd — для отображения без сцены игрока
-const BASE_SHOOT_COOLDOWN := 0.25
-const BASE_SPEED := 130.0
-const BASE_RANGE := 2.0
-
 var _hurt_flash: ColorRect
 
 func _ready() -> void:
@@ -118,13 +113,13 @@ func _draw_heart(center: Vector2, color: Color, half: bool) -> void:
 
 func _draw_stats() -> void:
 	## Панель характеристик слева: иконка + цифра.
-	## Значения берутся из игрока в сцене, фолбэк — базовые константы.
+	## Значения берутся из игрока в сцене, фолбэк — базовые константы GameState.
 	var font := ThemeDB.fallback_font
 	var p := get_tree().get_first_node_in_group("player")
-	var dmg := BASE_DAMAGE + GameState.dmg_bonus
-	var rate := 1.0 / maxf(BASE_SHOOT_COOLDOWN, 0.01) + GameState.firerate_bonus
-	var spd := BASE_SPEED + GameState.speed_bonus
-	var rng_val := BASE_RANGE + GameState.range_bonus
+	var dmg := GameState.BASE_DAMAGE + GameState.dmg_bonus
+	var rate := 1.0 / maxf(GameState.BASE_SHOOT_COOLDOWN, 0.01) + GameState.firerate_bonus
+	var spd := GameState.BASE_SPEED + GameState.speed_bonus
+	var rng_val := GameState.BASE_RANGE + GameState.range_bonus
 	if p != null:
 		dmg = p.damage + GameState.dmg_bonus
 		rate = 1.0 / maxf(p.shoot_cooldown, 0.01) + GameState.firerate_bonus

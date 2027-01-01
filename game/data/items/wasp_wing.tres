@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "wasp_wing"
+title = "Крыло осы"
+description = "Хитиновые пластины на лопатках. +20 к скорости и +0.4 выстрела в секунду."
+kind = 0
+firerate_bonus = 0.4
+speed_bonus = 20.0

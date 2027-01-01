@@ -10,10 +10,11 @@
 Сеттинг: рой мутантов захватил био-комбинат; игрок — Санитар.
 
 ## Ключевые факты об архитектуре
-- **Автолоад `GameState`** (`game/autoload/game_state.gd`): HP в половинках сердец, статы-бонусы от предметов (`dmg_bonus`, `firerate_bonus`, `speed_bonus`, `range_bonus`, `shot_count_bonus`, `spread_angle`, `piercing`), layout этажа, save/load в `user://run_save.json`. Сигналы: `hp_changed`, `stats_changed`, `player_hurt`.
+- **Автолоад `GameState`** (`game/autoload/game_state.gd`): HP в половинках сердец, статы-бонусы от предметов (`dmg_bonus`, `firerate_bonus`, `speed_bonus`, `range_bonus`, `shot_count_bonus`, `spread_angle`, `piercing`), layout этажа, save/load в `user://run_save.json`. Сигналы: `hp_changed`, `stats_changed`, `player_hurt`. **Единственный источник базовых статов игрока**: `BASE_DAMAGE=3.4`, `BASE_SHOOT_COOLDOWN=0.25`, `BASE_SPEED=130`, `BASE_RANGE=2.0` — их используют `player.gd` (@export-дефолты) и `hud.gd`.
+- **Автолоад `Sfx`** (`game/autoload/sfx.gd`): синтез звуков в коде (AudioStreamWAV 16-bit mono 22050 Гц, глиссандо + шум + огибающая, `_synth`/`_synth_arp`), пул из 8 AudioStreamPlayer, анти-спам 40 мс на звук, `PROCESS_MODE_ALWAYS` (звук в меню паузы). Вызов: `Sfx.play("shoot")`. Имена: shoot, enemy_hit, enemy_die, hurt, pickup, heal, spit, door, door_open, break, box_hit, boss_hit, boss_charge, boss_die, spawn, floor_exit, ui_click, game_over.
 - **Комната** (`game/scripts/room.gd`): комната-экран 640×360, стены/двери/препятствия строятся программно из layout. `show_damage_number()` — всплывающие числа урона. `_on_destructible_broken()` — обломки.
 - **Слои коллизий** (`game/scripts/layers.gd`): PLAYER=1, ENEMY=2, WALL=4, PLAYER_BULLET=8, ENEMY_BULLET=16, HURTBOX=32, INTERACT=64, DOOR=128.
-- **Предметы**: ресурс `ItemData` (`game/scripts/item_data.gd`), лежат в `game/data/items/*.tres`, загружаются через `ItemDB` (статический класс). Поля модификаторов: `shot_count` (доп. снаряды), `spread_degrees` (веер), `piercing` (прошивание).
+- **Предметы**: ресурс `ItemData` (`game/scripts/item_data.gd`), лежат в `game/data/items/*.tres` (12 штук), загружаются через `ItemDB` (статический класс, кэш). Поля модификаторов: `shot_count` (доп. снаряды), `spread_degrees` (веер), `piercing` (прошивание), `hp_bonus` (половинки сердец, бывает отрицательным).
 - **HUD** (`game/scripts/hud.gd`): рисуется программно в `_draw()` — сердца, панель статов слева (иконки+цифры, базовые константы зеркалируют дефолты player.gd), мини-карта, красная вспышка при уроне игрока.
 - **Враги** (`enemy_beetle/fly/spider`, `boss_larva`): у всех есть `aggro_delay` (~1.2–1.5 c) — кулдаун «пробуждения» после входа игрока в комнату. Урон по ним показывает числа через родителя.
 - **Разрушаемые объекты** (`destructible.gd/tscn`): ~45% препятствий комнаты, 10 HP, дроп сердца 10%.
@@ -47,8 +48,13 @@ WASD — движение, стрелки — стрельба (8 направл
 - **Пауза + смерть**: game_over.gd теперь гарантирует снятие паузы.
 
 ## Бэклог / идеи на будущее
-- Вынести базовые статы игрока (damage, cooldown, speed, lifetime) из player.gd в GameState, чтобы HUD не дублировал константы.
+- Вынести базовые статы игрока (damage, cooldown, speed, lifetime) из player.gd в GameState, чтобы HUD не дублировал константы. — **СДЕЛАНО** (`GameState.BASE_*`).
 - Заменить программные ColorRect на TileMapLayer и реальные спрайты (Aseprite).
-- Больше предметов-модификаторов (варианты выстрела).
-- Звук, музыка. (меню паузы — сделано)
+- Больше предметов-модификаторов (варианты выстрела) — **частично: +4 предмета** (wasp_wing, glass_gland, long_stinger, spider_eye).
+- Звук, музыка. — **SFX синтез в коде сделано** (`autoload/sfx.gd`); остаётся музыка и замена синтеза на живые паки.
 - Проверка запуска в Godot-редакторе (в терминале Godot не в PATH, автотесты не гонялись).
+- Показ названия/описания взятого предмета (тост в HUD).
+- Активные предметы (`ItemData.Kind.ACTIVE` есть, механики нет).
+
+## История сессий
+- **Сессия 2 (звук + баланс)**: добавлен автолоад `Sfx` (синтез 18 звуков, пул, анти-спам), вызовы `Sfx.play()` во всех игровых событиях (игрок, жуки/мухи/пауки, босс, ящики, двери, пьедестал, сердце, люк, меню, game over); `BASE_*` статы перенесены в GameState; +4 предмета (.tres). README/ROADMAP/KODACODE обновлены.

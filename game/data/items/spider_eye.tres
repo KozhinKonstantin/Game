@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "spider_eye"
+title = "Глаз паука"
+description = "Двоится в глазах: +1 снаряд узким веером (12°), но чуть медленнее."
+kind = 0
+firerate_bonus = -0.2
+shot_count = 1
+spread_degrees = 12.0

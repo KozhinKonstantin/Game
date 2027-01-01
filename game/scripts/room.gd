@@ -377,6 +377,7 @@ func _on_door_body_entered(body: Node2D, dir: Vector2i) -> void:
 		return
 	if body.is_in_group("player") and _cleared:
 		_transitioning = true
+		Sfx.play("door", 0.05)
 		GameState.go_to_cell(grid_pos + dir)
 
 func _spawn_pedestal() -> void:
@@ -506,6 +507,7 @@ func _check_cleared() -> void:
 	GameState.mark_cleared(grid_pos)
 	_refresh_doors()
 	_open_doors()
+	Sfx.play("door_open", 0.04)
 
 func _open_doors() -> void:
 	## Зачистка комнаты открывает двери: в стене появляется проём,

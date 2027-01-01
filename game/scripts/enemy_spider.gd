@@ -61,12 +61,15 @@ func _shoot(dir: Vector2) -> void:
 	b.friendly = false          # вражеская пуля
 	b.damage = 1.0
 	get_parent().add_child(b)
+	Sfx.play("spit", 0.12)
 
 func take_damage(dmg: float) -> void:
 	hp -= dmg
 	_flash()
 	_show_damage_number(dmg)
+	Sfx.play("enemy_hit")
 	if hp <= 0.0:
+		Sfx.play("enemy_die")
 		_die()
 
 func _show_damage_number(dmg: float) -> void:

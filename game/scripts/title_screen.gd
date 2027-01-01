@@ -60,15 +60,18 @@ func _make_button(text: String, callback: Callable) -> Button:
 	return b
 
 func _on_continue_pressed() -> void:
+	Sfx.play("ui_click", 0.0)
 	if GameState.load_run():
 		get_tree().change_scene_to_file(GameState.SCENE_ROOM)
 	else:
 		GameState.delete_save()
 
 func _on_start_pressed() -> void:
+	Sfx.play("ui_click", 0.0)
 	get_tree().change_scene_to_file(GameState.SCENE_MAIN)
 
 func _on_quit_pressed() -> void:
+	Sfx.play("ui_click", 0.0)
 	get_tree().quit()
 
 func _unhandled_input(event: InputEvent) -> void:

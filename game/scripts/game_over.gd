@@ -4,6 +4,7 @@ extends Control
 func _ready() -> void:
 	# на случай, если в забеге умерли на паузе — гарантированно снять её
 	get_tree().paused = false
+	Sfx.play("game_over", 0.0)
 	# кнопка «заново» — вся область экрана
 	var label := Label.new()
 	label.text = "ВЫ ПОГИБЛИ\n\nНажмите R, чтобы начать заново"

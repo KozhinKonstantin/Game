@@ -43,10 +43,12 @@ func _ready() -> void:
 func take_damage(dmg: float) -> void:
 	hp -= dmg
 	_flash()
+	Sfx.play("box_hit")
 	if hp <= 0.0:
 		_break()
 
 func _break() -> void:
+	Sfx.play("break")
 	if get_parent() != null and get_parent().has_method("_on_destructible_broken"):
 		get_parent()._on_destructible_broken(global_position, object_color)
 	if randf() < heart_drop_chance:

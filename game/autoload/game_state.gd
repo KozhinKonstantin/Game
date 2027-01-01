@@ -9,6 +9,14 @@ const SCENE_TITLE := "res://scenes/title_screen.tscn"
 const SCENE_GAME_OVER := "res://scenes/game_over.tscn"
 const SAVE_PATH := "user://run_save.json"
 
+# --- базовые статы игрока: единственный источник правды ---
+# player.gd берёт их как дефолты @export, hud.gd — для панели статов,
+# чтобы значения не дублировались в двух файлах.
+const BASE_DAMAGE := 3.4
+const BASE_SHOOT_COOLDOWN := 0.25
+const BASE_SPEED := 130.0
+const BASE_RANGE := 2.0
+
 signal hp_changed(new_hp: int, max_hp: int)
 signal stats_changed                     # предметы/загрузка изменили статы — HUD перерисовать
 signal player_hurt(amount: int)          # игрок получил урон (красная вспышка экрана)

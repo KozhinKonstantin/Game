@@ -3,10 +3,10 @@ extends CharacterBody2D
 ## Повесьте на CharacterBody2D: CollisionShape2D (маленький!) + AnimatedSprite2D.
 ## Сцена Bullet.tscn: Area2D + Sprite2D + CollisionShape2D, скрипт Bullet.gd.
 
-@export var speed := 130.0
-@export var shoot_cooldown := 0.25
-@export var damage := 3.4
-@export var bullet_lifetime := 2.0
+@export var speed := GameState.BASE_SPEED
+@export var shoot_cooldown := GameState.BASE_SHOOT_COOLDOWN
+@export var damage := GameState.BASE_DAMAGE
+@export var bullet_lifetime := GameState.BASE_RANGE
 @export var bullet_scene: PackedScene
 @export var invuln_time := 0.8        # кадры неуязвимости после урона, сек
 @onready var sprite: Node2D = get_node_or_null("AnimatedSprite2D") if has_node("AnimatedSprite2D") else get_node_or_null("Sprite")
@@ -51,6 +51,7 @@ func take_damage(amount: float) -> void:
 	## Урон приходит от врагов и их пуль. HP живёт в GameState (половинки сердец).
 	if _invuln > 0.0:
 		return
+	Sfx.play("hurt")
 	_invuln = invuln_time
 	var dmg := maxi(1, int(round(amount)))
 	# крупное красное число урона над игроком
@@ -60,6 +61,7 @@ func take_damage(amount: float) -> void:
 
 func _spawn_bullet(dir: Vector2) -> void:
 	## Один выстрел может быть мультишра/веером (зависит от предметов).
+	Sfx.play("shoot")
 	var count := 1 + GameState.shot_count_bonus
 	var base_angle := dir.angle()
 	for i in count:

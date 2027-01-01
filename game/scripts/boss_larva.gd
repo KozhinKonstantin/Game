@@ -59,6 +59,7 @@ func _physics_process(delta: float) -> void:
 				_state = State.CHARGE
 				_charge_time = 0.6
 				_charge_dir = global_position.direction_to(_player.global_position)
+				Sfx.play("boss_charge", 0.04)
 			else:
 				velocity = global_position.direction_to(_player.global_position) * speed
 				move_and_slide()
@@ -83,6 +84,7 @@ func _physics_process(delta: float) -> void:
 func _spawn_minions() -> void:
 	if BEETLE_SCENE == null:
 		return
+	Sfx.play("spawn", 0.1)
 	var rng := RandomNumberGenerator.new()
 	for i in 2:
 		var beetle := BEETLE_SCENE.instantiate()
@@ -93,12 +95,14 @@ func _spawn_minions() -> void:
 func take_damage(dmg: float) -> void:
 	hp -= dmg
 	_flash()
+	Sfx.play("boss_hit")
 	if get_parent() != null and get_parent().has_method("show_damage_number"):
 		get_parent().show_damage_number(global_position, dmg)
 	if hp <= 0.0:
 		_die()
 
 func _die() -> void:
+	Sfx.play("boss_die", 0.02)
 	boss_defeated.emit()
 	if get_parent() != null and get_parent().has_method("_on_enemy_died_blood"):
 		get_parent()._on_enemy_died_blood(global_position)

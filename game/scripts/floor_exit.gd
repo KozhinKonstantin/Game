@@ -8,4 +8,5 @@ func _ready() -> void:
 
 func _on_body_entered(body: Node2D) -> void:
 	if body.is_in_group("player"):
+		Sfx.play("floor_exit", 0.02)
 		GameState.next_floor()

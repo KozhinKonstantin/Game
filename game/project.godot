@@ -21,6 +21,7 @@ config/features=PackedStringArray("4.8")
 [autoload]
 
 GameState="*res://autoload/game_state.gd"
+Sfx="*res://autoload/sfx.gd"
 
 [display]
 

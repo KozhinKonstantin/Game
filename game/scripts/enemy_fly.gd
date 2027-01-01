@@ -51,7 +51,9 @@ func take_damage(dmg: float) -> void:
 	hp -= dmg
 	_flash()
 	_show_damage_number(dmg)
+	Sfx.play("enemy_hit")
 	if hp <= 0.0:
+		Sfx.play("enemy_die")
 		_drop_heart()
 		queue_free()
 

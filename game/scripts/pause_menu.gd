@@ -53,11 +53,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		_on_resume_pressed()
 
 func _on_resume_pressed() -> void:
+	Sfx.play("ui_click", 0.0)
 	resumed.emit()
 
 func _on_save_pressed() -> void:
+	Sfx.play("ui_click", 0.0)
 	GameState.save_run()
 
 func _on_quit_pressed() -> void:
+	Sfx.play("ui_click", 0.0)
 	GameState.save_run()
 	quit_to_title.emit()
