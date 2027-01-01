@@ -62,11 +62,10 @@ func _on_hp_changed(_new_hp: int, _max_hp: int) -> void:
 	queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed:
-		if event.keycode == KEY_F5:
-			GameState.save_run()
-		elif event.keycode == KEY_F11:
-			GameState.toggle_fullscreen()
+	if event is InputEventKey and event.pressed and event.keycode == KEY_F5:
+		GameState.save_run()
+	# F11 — переключение фуллскрина: встроенное действие ui_toggle_fullscreen
+	# (Godot 4.8), привязка задана в Input Map project.godot
 
 func _draw() -> void:
 	_draw_hearts()

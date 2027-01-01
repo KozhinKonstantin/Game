@@ -38,14 +38,13 @@ static func _build() -> TileSet:
 	# ВАЖНО: атлас только для ОТРИСОВКИ. Коллизия стен делается отдельными
 	# StaticBody2D в room.gd — физический слой TileSet программно в Godot 4
 	# надёжно не настраивается (нет публичного API для формы тайла).
-
-	# render layer для пола — ниже всего
-	ts.set_tile_render_layer(Vector2i(Tile.FLOOR, 0), -1)
+	# Порядок отрисовки «пол под стенами» задаётся порядком добавления
+	# TileMapLayer в room.gd (Floor добавляется раньше Walls).
 	return ts
 
 static func _concat_horizontal(images: Array[Image]) -> Image:
 	var w := TILE * images.size()
-	var out := Image.create(w, TILE, false, Image.FORMAT_RGBA8)
+	var out := Image.create_empty(w, TILE, false, Image.FORMAT_RGBA8)
 	for i in images.size():
 		out.blit_rect(images[i], Rect2i(0, 0, TILE, TILE), Vector2i(i * TILE, 0))
 	return out
@@ -55,7 +54,7 @@ static func _px(img: Image, x: int, y: int, c: Color) -> void:
 
 static func _make_floor() -> Image:
 	## Грязно-болотный пол с редкими пятнами.
-	var img := Image.create(TILE, TILE, false, Image.FORMAT_RGBA8)
+	var img := Image.create_empty(TILE, TILE, false, Image.FORMAT_RGBA8)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1234
 	var base := Color("3a3f2b")
@@ -72,7 +71,7 @@ static func _make_floor() -> Image:
 
 static func _make_wall_top() -> Image:
 	## Верхняя кромка стены: светлая полоса + кирпичная кладка.
-	var img := Image.create(TILE, TILE, false, Image.FORMAT_RGBA8)
+	var img := Image.create_empty(TILE, TILE, false, Image.FORMAT_RGBA8)
 	var base := Color("5c4a2e")
 	for y in TILE:
 		for x in TILE:
@@ -90,7 +89,7 @@ static func _make_wall_top() -> Image:
 
 static func _make_wall_body() -> Image:
 	## Тело стены: та же кладка, темнее.
-	var img := Image.create(TILE, TILE, false, Image.FORMAT_RGBA8)
+	var img := Image.create_empty(TILE, TILE, false, Image.FORMAT_RGBA8)
 	var base := Color("54432a")
 	for y in TILE:
 		for x in TILE:
@@ -104,7 +103,7 @@ static func _make_wall_body() -> Image:
 
 static func _make_wall_bottom() -> Image:
 	## Нижняя кромка стены: тёмная.
-	var img := Image.create(TILE, TILE, false, Image.FORMAT_RGBA8)
+	var img := Image.create_empty(TILE, TILE, false, Image.FORMAT_RGBA8)
 	var base := Color("4a3a24")
 	for y in TILE:
 		for x in TILE:
@@ -116,7 +115,7 @@ static func _make_wall_bottom() -> Image:
 
 static func _make_door_open() -> Image:
 	## Открытый проём: тёмный пол дверного проёма (визуально «дыра»).
-	var img := Image.create(TILE, TILE, false, Image.FORMAT_RGBA8)
+	var img := Image.create_empty(TILE, TILE, false, Image.FORMAT_RGBA8)
 	var base := Color("24281c")
 	for y in TILE:
 		for x in TILE:

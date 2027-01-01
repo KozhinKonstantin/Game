@@ -211,14 +211,6 @@ func load_run() -> bool:
 	stats_changed.emit()
 	return true
 
-func toggle_fullscreen() -> void:
-	## F11: переключение между полноэкранным режимом и максимизированным окном.
-	var win := get_window()
-	if win.mode == Window.MODE_FULLSCREEN or win.mode == Window.MODE_EXCLUSIVE_FULLSCREEN:
-		win.mode = Window.MODE_MAXIMIZED
-	else:
-		win.mode = Window.MODE_FULLSCREEN
-
 func delete_save() -> void:
 	if has_save():
 		DirAccess.remove_absolute(SAVE_PATH)

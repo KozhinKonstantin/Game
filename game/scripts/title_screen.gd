@@ -8,7 +8,7 @@ func _ready() -> void:
 		get_window().grab_focus()
 		DisplayServer.window_move_to_foreground()
 		# старт сразу во весь экран (настоящий fullscreen на основном мониторе);
-		# F11 переключает обратно в окно
+		# F11 переключает обратно в окно (встроенное ui_toggle_fullscreen, Godot 4.8)
 		get_window().mode = Window.MODE_FULLSCREEN
 
 	var backdrop := ColorRect.new()
@@ -75,9 +75,8 @@ func _on_quit_pressed() -> void:
 	get_tree().quit()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and event.keycode == KEY_F11:
-		GameState.toggle_fullscreen()
-	elif event.is_action_pressed("ui_cancel"):
+	# F11 — встроенное действие ui_toggle_fullscreen (Godot 4.8), см. Input Map
+	if event.is_action_pressed("ui_cancel"):
 		_on_quit_pressed()
 	elif event.is_action_pressed("ui_accept"):
 		_on_start_pressed()
