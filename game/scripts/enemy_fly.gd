@@ -16,6 +16,11 @@ const HEART_SCENE := preload("res://scenes/heart.tscn")
 var _player: Node2D
 var _time := 0.0
 var _aggro_timer := 0.0
+var _kb := Vector2.ZERO            # импульс отбрасывания от пуль (затухает)
+
+func knockback(dir: Vector2, force := 150.0) -> void:
+	## Вызов из bullet.gd: короткий толчок в направлении пули.
+	_kb = dir * force
 
 func _ready() -> void:
 	add_to_group("enemies")
@@ -30,13 +35,17 @@ func _physics_process(delta: float) -> void:
 		scale = Vector2.ONE * (1.0 + 0.08 * sin(_aggro_timer * 12.0))
 		return
 	scale = Vector2.ONE
+	# отбрасывание от попаданий: затухающий импульс поверх движения
+	velocity = _kb
+	_kb = _kb.move_toward(Vector2.ZERO, 800.0 * delta)
 	if not is_instance_valid(_player):
+		move_and_slide()
 		return
 	_time += delta
 	var to_player := global_position.direction_to(_player.global_position)
 	# перпендикуляр к направлению полёта — вдоль него колеблемся
 	var perp := Vector2(-to_player.y, to_player.x)
-	velocity = to_player * speed + perp * sin(_time * wave_frequency) * wave_amplitude
+	velocity += to_player * speed + perp * sin(_time * wave_frequency) * wave_amplitude
 	move_and_slide()
 	if sprite is Sprite2D or sprite is AnimatedSprite2D:
 		sprite.flip_h = velocity.x < 0

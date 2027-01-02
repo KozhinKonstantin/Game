@@ -23,6 +23,17 @@ func _ready() -> void:
 	shape.shape = rect
 	add_child(shape)
 
+	# ящик отбрасывает тень от фонаря игрока (Light2D shadow)
+	var occ := LightOccluder2D.new()
+	var poly := OccluderPolygon2D.new()
+	var h := object_size / 2.0
+	poly.polygon = PackedVector2Array([
+		Vector2(-h.x, -h.y), Vector2(h.x, -h.y),
+		Vector2(h.x, h.y), Vector2(-h.x, h.y),
+	])
+	occ.occluder = poly
+	add_child(occ)
+
 	_visual = ColorRect.new()
 	_visual.color = object_color
 	_visual.size = object_size

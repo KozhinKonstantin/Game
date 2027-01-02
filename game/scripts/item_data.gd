@@ -20,3 +20,6 @@ enum Kind { PASSIVE, ACTIVE }
 @export var shot_count := 0           # сколько ДОПОЛНИТЕЛЬНЫХ снарядов за выстрел
 @export var spread_degrees := 0.0     # угол веера между крайними снарядами, градусы
 @export var piercing := false         # пули прошивают врагов насквозь
+# --- активные предметы (Kind.ACTIVE, клавиша Space) ---
+@export var active_effect := ""       # "acid_spray" / "spore_nova" / "adrenaline"
+@export var active_cooldown := 0.0    # перезарядка способности, сек

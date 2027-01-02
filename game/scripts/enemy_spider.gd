@@ -16,6 +16,11 @@ const HEART_SCENE := preload("res://scenes/heart.tscn")
 var _player: Node2D
 var _shoot_timer := 1.0               # первый выстрел не сразу после пробуждения
 var _aggro_timer := 0.0
+var _kb := Vector2.ZERO               # импульс отбрасывания от пуль (затухает)
+
+func knockback(dir: Vector2, force := 120.0) -> void:
+	## Вызов из bullet.gd: короткий толчок в направлении пули.
+	_kb = dir * force
 
 func _ready() -> void:
 	add_to_group("enemies")
@@ -30,18 +35,20 @@ func _physics_process(delta: float) -> void:
 		scale = Vector2.ONE * (1.0 + 0.08 * sin(_aggro_timer * 12.0))
 		return
 	scale = Vector2.ONE
+	# отбрасывание от попаданий: затухающий импульс поверх движения
+	velocity = _kb
+	_kb = _kb.move_toward(Vector2.ZERO, 650.0 * delta)
 	if not is_instance_valid(_player):
+		move_and_slide()
 		return
 	var to_player := global_position.direction_to(_player.global_position)
 	var dist := global_position.distance_to(_player.global_position)
 
 	# держим дистанцию: ближе — отступаем, дальше — приближаемся
 	if dist < keep_distance - 20.0:
-		velocity = -to_player * speed
+		velocity += -to_player * speed
 	elif dist > keep_distance + 20.0:
-		velocity = to_player * speed
-	else:
-		velocity = Vector2.ZERO
+		velocity += to_player * speed
 	move_and_slide()
 	if sprite is Sprite2D or sprite is AnimatedSprite2D:
 		sprite.flip_h = to_player.x < 0
@@ -60,6 +67,8 @@ func _shoot(dir: Vector2) -> void:
 	b.direction = dir
 	b.friendly = false          # вражеская пуля
 	b.damage = 1.0
+	b.speed = 150.0             # медленнее пуль игрока: успеть среагировать и уйти
+	b.lifetime = 3.0
 	get_parent().add_child(b)
 	Sfx.play("spit", 0.12)
 

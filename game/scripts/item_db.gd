@@ -35,3 +35,10 @@ static func pick_random(owned: Array[String]) -> ItemData:
 	if pool.is_empty():
 		return null
 	return pool[randi() % pool.size()]
+
+static func find_by_id(id: String) -> ItemData:
+	## Поиск предмета по id (нужно для загрузки сохранённого активного предмета).
+	for item in load_all():
+		if item.id == id:
+			return item
+	return null

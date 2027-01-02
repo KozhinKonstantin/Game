@@ -19,6 +19,7 @@ const MAP_COLORS := {
 
 var _hurt_flash: ColorRect
 var _hurt_tween: Tween
+var _toast: Control                    # тост подобранного предмета
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -26,9 +27,52 @@ func _ready() -> void:
 	GameState.hp_changed.connect(_on_hp_changed)
 	GameState.stats_changed.connect(queue_redraw)
 	GameState.player_hurt.connect(_on_player_hurt)
+	GameState.item_picked.connect(_show_item_toast)
 	queue_redraw()
 	_build_save_button()
 	_build_hurt_flash()
+
+func _show_item_toast(item: ItemData) -> void:
+	## Тост предмета (п.1 роадмапа): название + описание на 2–3 с по центру сверху.
+	if item == null:
+		return
+	if _toast != null and is_instance_valid(_toast):
+		_toast.queue_free()
+	var box := VBoxContainer.new()
+	box.name = "ItemToast"
+	box.position = Vector2(size.x / 2.0 - 150.0, 44.0)
+	box.size = Vector2(300.0, 44.0)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var title := Label.new()
+	title.text = item.title
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 12)
+	title.add_theme_color_override("font_color", Color("d8c46a"))
+	title.add_theme_color_override("font_outline_color", Color.BLACK)
+	title.add_theme_constant_override("outline_size", 3)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var desc := Label.new()
+	desc.text = item.description
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.add_theme_font_size_override("font_size", 9)
+	desc.add_theme_color_override("font_color", Color("efe6d0"))
+	desc.add_theme_color_override("font_outline_color", Color.BLACK)
+	desc.add_theme_constant_override("outline_size", 3)
+	desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(title)
+	box.add_child(desc)
+	add_child(box)
+	_toast = box
+	# подержать 2.2 с и плавно растаять
+	var t := create_tween()
+	t.tween_interval(2.2)
+	t.tween_property(box, "modulate:a", 0.0, 0.5)
+	t.tween_callback(func() -> void:
+		if is_instance_valid(box):
+			box.queue_free()
+		if _toast == box:
+			_toast = null)
 
 func _build_hurt_flash() -> void:
 	## Красная вспышка по краям экрана, когда игрок получает урон.
@@ -69,6 +113,22 @@ func _on_save_pressed() -> void:
 func _on_hp_changed(_new_hp: int, _max_hp: int) -> void:
 	queue_redraw()
 
+var _last_dash_ratio := -1.0
+var _last_active_ratio := -1.0
+
+func _process(_delta: float) -> void:
+	## Перерисовка только когда меняется откат рывка или перезарядка предмета
+	## (иначе HUD стоит на месте).
+	var p := get_tree().get_first_node_in_group("player")
+	var ratio := 1.0
+	if p != null and p.has_method("get_dash_cd_ratio"):
+		ratio = p.get_dash_cd_ratio()
+	var active_ratio := GameState.get_active_cd_ratio()
+	if ratio != _last_dash_ratio or active_ratio != _last_active_ratio:
+		_last_dash_ratio = ratio
+		_last_active_ratio = active_ratio
+		queue_redraw()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_F5:
 		GameState.save_run()
@@ -78,8 +138,53 @@ func _unhandled_input(event: InputEvent) -> void:
 func _draw() -> void:
 	_draw_hearts()
 	_draw_stats()
+	_draw_dash()
+	_draw_active_slot()
 	_draw_floor_label()
 	_draw_minimap()
+
+func _draw_active_slot() -> void:
+	## Слот активного предмета (Space) внизу по центру: инициал мутации +
+	## затемняющая шторка перезарядки. Пустой слот — тусклая рамка.
+	var font := ThemeDB.fallback_font
+	var center := Vector2(size.x / 2.0, size.y - 20.0)
+	var box := Rect2(center - Vector2(11, 11), Vector2(22, 22))
+	draw_rect(box, Color(0, 0, 0, 0.45))
+	var item: ItemData = GameState.active_item
+	if item == null:
+		draw_rect(box, Color(0.94, 0.90, 0.82, 0.25), false, 1.0)
+		draw_string(font, box.position + Vector2(6, 15), "Space",
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(0.94, 0.90, 0.82, 0.35))
+		return
+	draw_rect(box, Color("d8c46a"), false, 1.0)
+	# инициал предмета по центру
+	draw_string(font, Rect2(box.position, box.size), item.title.substr(0, 1),
+		HORIZONTAL_ALIGNMENT_CENTER, -1, 12, Color("efe6d0"))
+	# шторка перезарядки: сверху вниз по мере готовности
+	var ratio := GameState.get_active_cd_ratio()
+	if ratio > 0.0:
+		draw_rect(Rect2(box.position, Vector2(box.size.x, box.size.y * ratio)),
+			Color(0, 0, 0, 0.6))
+	else:
+		# готов: подпись клавиши справа от слота (не упирается в низ экрана)
+		draw_string(font, Vector2(box.end.x + 4, center.y + 3), "Space",
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("7ad05a"))
+
+func _draw_dash() -> void:
+	## Индикатор рывка (Shift) под панелью статов: полоса готовности.
+	## Зелёная и полная — рывок готов; жёлтая и растущая — идёт откат.
+	var ready_ratio := 1.0
+	var p := get_tree().get_first_node_in_group("player")
+	if p != null and p.has_method("get_dash_cd_ratio"):
+		ready_ratio = 1.0 - clampf(p.get_dash_cd_ratio(), 0.0, 1.0)
+	var bar := Rect2(6.0, 116.0, 82.0, 4.0)
+	draw_rect(bar, Color(0, 0, 0, 0.35))
+	var col := Color("7ad05a") if ready_ratio >= 1.0 else Color("e8c84a")
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * ready_ratio, bar.size.y)), col)
+	var font := ThemeDB.fallback_font
+	var text := "РЫВОК [Shift]" if ready_ratio >= 1.0 else "рывок..."
+	draw_string(font, Vector2(6.0, 132.0), text,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.94, 0.90, 0.82, 0.65))
 
 func _draw_hearts() -> void:
 	var halves := GameState.max_hp

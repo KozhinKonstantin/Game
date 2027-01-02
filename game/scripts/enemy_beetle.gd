@@ -12,6 +12,11 @@ const HEART_SCENE := preload("res://scenes/heart.tscn")
 
 var _player: Node2D
 var _aggro_timer := 0.0
+var _kb := Vector2.ZERO            # импульс отбрасывания от пуль (затухает)
+
+func knockback(dir: Vector2, force := 130.0) -> void:
+	## Вызов из bullet.gd: короткий толчок в направлении пули.
+	_kb = dir * force
 
 func _ready() -> void:
 	add_to_group("enemies")
@@ -26,17 +31,20 @@ func _physics_process(delta: float) -> void:
 		scale = Vector2.ONE * (1.0 + 0.08 * sin(_aggro_timer * 12.0))
 		return
 	scale = Vector2.ONE
+	# отбрасывание от попаданий: затухающий импульс поверх движения
+	velocity = _kb
+	_kb = _kb.move_toward(Vector2.ZERO, 700.0 * delta)
 	if is_instance_valid(_player):
-		velocity = global_position.direction_to(_player.global_position) * speed
-		move_and_slide()
-		if sprite is Sprite2D or sprite is AnimatedSprite2D:
-			sprite.flip_h = velocity.x < 0
-		# контактный урон: жук таранит, игрок получает урон с i-frames
-		for i in get_slide_collision_count():
-			var col := get_slide_collision(i)
-			if col.get_collider() == _player and _player.has_method("take_damage"):
-				_player.take_damage(contact_damage)
-				break
+		velocity += global_position.direction_to(_player.global_position) * speed
+	move_and_slide()
+	if sprite is Sprite2D or sprite is AnimatedSprite2D:
+		sprite.flip_h = velocity.x < 0
+	# контактный урон: жук таранит, игрок получает урон с i-frames
+	for i in get_slide_collision_count():
+		var col := get_slide_collision(i)
+		if col.get_collider() == _player and _player.has_method("take_damage"):
+			_player.take_damage(contact_damage)
+			break
 
 func take_damage(dmg: float) -> void:
 	hp -= dmg

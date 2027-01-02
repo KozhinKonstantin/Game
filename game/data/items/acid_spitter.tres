@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "acid_spitter"
+title = "Кислотный плевун"
+description = "Space: 5 прошивающих снарядов Acid в сторону взгляда."
+kind = 1
+active_effect = "acid_spray"
+active_cooldown = 6.0

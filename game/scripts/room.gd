@@ -46,6 +46,7 @@ var _particles: Node2D
 var _camera: Camera2D
 var _pause_menu: CanvasLayer
 var _player: Node2D                        # ссылка на игрока (для дешёвых проверок дверей)
+var _light: PointLight2D                   # «факел» игрока: источник света с тенями
 
 func _ready() -> void:
 	# если этаж ещё не сгенерирован (запуск сцены комнаты напрямую) — генерируем
@@ -60,7 +61,13 @@ func _ready() -> void:
 	_build_obstacles()
 	_build_doors()
 	_spawn_player()
-	add_child(HUD_SCENE.instantiate())
+	_build_lighting()
+	# HUD в своём CanvasLayer: ambient-затемнение комнаты на него не влияет
+	var hud_layer := CanvasLayer.new()
+	hud_layer.name = "HUDLayer"
+	hud_layer.layer = 10
+	add_child(hud_layer)
+	hud_layer.add_child(HUD_SCENE.instantiate())
 	_particles = PARTICLES_SCENE.instantiate()
 	add_child(_particles)
 	if room_type == FloorGenerator.RoomType.NORMAL or room_type == FloorGenerator.RoomType.CURSED:
@@ -173,7 +180,21 @@ func _rebuild_wall_collision() -> void:
 			rect_shape.size = Vector2(r.size)
 			shape.shape = rect_shape
 			body.add_child(shape)
+			_add_shadow_occluder(body, r.size)   # стена отбрасывает тень
 			_wall_collision.add_child(body)
+
+func _add_shadow_occluder(body: CollisionObject2D, size: Vector2) -> void:
+	## Прямоугольный LightOccluder2D: блокирует свет фонаря, давая тень.
+	## Координаты полигона локальные (центр тела — 0,0).
+	var occ := LightOccluder2D.new()
+	var poly := OccluderPolygon2D.new()
+	var h := size / 2.0
+	poly.polygon = PackedVector2Array([
+		Vector2(-h.x, -h.y), Vector2(h.x, -h.y),
+		Vector2(h.x, h.y), Vector2(-h.x, h.y),
+	])
+	occ.occluder = poly
+	body.add_child(occ)
 
 func _wall_rects(dir: Vector2i) -> Array[Rect2]:
 	## Прямоугольники одной стены; в открытой двери — два отрезка по краям проёма.
@@ -350,6 +371,7 @@ func _build_obstacles() -> void:
 		rect_shape.size = size
 		shape.shape = rect_shape
 		body.add_child(shape)
+		_add_shadow_occluder(body, size)   # препятствие отбрасывает тень
 		var visual := ColorRect.new()
 		visual.color = Color("4a3f2b")   # ржавый бетон
 		visual.size = size
@@ -366,6 +388,13 @@ func _is_near_door(pos: Vector2) -> bool:
 	return false
 
 func _physics_process(_delta: float) -> void:
+	## Факел игрока следует за ним + лёгкое мерцание (атмосфера улья).
+	if _light != null and is_instance_valid(_light):
+		if is_instance_valid(_player):
+			_light.global_position = _player.global_position
+		var t := Time.get_ticks_msec() * 0.012
+		_light.energy = 1.05 + 0.06 * sin(t) + 0.03 * sin(t * 2.7)
+
 	## Надёжный переход через дверь: проверяем перекрытие каждый кадр,
 	## а не только в момент body_entered (иначе можно застрять, если игрок
 	## уже стоял в проёме, когда комната зачистилась и дверь открылась).
@@ -427,6 +456,30 @@ func _spawn_player() -> void:
 		p.position = Vector2(ROOM / 2.0)
 	add_child(p)
 	_player = p
+
+func _build_lighting() -> void:
+	## Освещение био-комбината: общий тусклый ambient (CanvasModulate) +
+	## «факел» игрока (PointLight2D с тенями). Тени отбрасывают стены и
+	## препятствия через LightOccluder2D (см. _rebuild_wall_collision /
+	## _build_obstacles / destructible.gd).
+	# ambient: приглушённый болотный свет — всё видимое становится темнее,
+	# а фонарь игрока выхватывает локальную зону тёплым светом.
+	# 0.6 — комната остаётся читаемой, но уже «темноватой».
+	var ambient := CanvasModulate.new()
+	ambient.name = "Ambient"
+	ambient.color = Color(0.60, 0.63, 0.55)
+	add_child(ambient)
+
+	_light = PointLight2D.new()
+	_light.name = "PlayerLight"
+	_light.texture = LightGen.get_glow()
+	_light.texture_scale = 2.6          # радиус ≈ 166 px
+	_light.color = Color(1.0, 0.92, 0.70)   # тёплый жёлтый фонарь
+	_light.energy = 1.05
+	_light.shadow_enabled = true
+	_light.shadow_filter = Light2D.SHADOW_FILTER_NONE   # жёсткие пиксель-тени (самые быстрые)
+	_light.z_index = 5
+	add_child(_light)
 
 func _spawn_enemies() -> void:
 	var pool: Array[PackedScene] = []

@@ -9,11 +9,20 @@ extends CharacterBody2D
 @export var bullet_lifetime := GameState.BASE_RANGE
 @export var bullet_scene: PackedScene
 @export var invuln_time := 0.8        # кадры неуязвимости после урона, сек
+# --- рывок (Shift): быстрый манёвр с кадрами неуязвимости ---
+@export var dash_speed := 380.0
+@export var dash_duration := 0.16
+@export var dash_cooldown := 1.1
+@export var dash_invuln := 0.25
 @onready var sprite: Node2D = get_node_or_null("AnimatedSprite2D") if has_node("AnimatedSprite2D") else get_node_or_null("Sprite")
 
 var _shoot_timer := 0.0
 var _invuln := 0.0
 var _current_anim := ""
+var _dash_timer := 0.0
+var _dash_cd := 0.0
+var _dash_dir := Vector2.ZERO
+var _aim_dir := Vector2.RIGHT        # последнее направление стрельбы/движения (для активных предметов)
 
 func _physics_process(delta: float) -> void:
 	# --- i-frames и мигание ---
@@ -23,23 +32,56 @@ func _physics_process(delta: float) -> void:
 	else:
 		modulate.a = 1.0
 
-	# --- движение ---
+	_dash_cd = maxf(_dash_cd - delta, 0.0)
+
+	# --- движение / рывок ---
 	var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	velocity = input * (speed + GameState.speed_bonus)
+	if _dash_timer > 0.0:
+		# рывок: фиксированное направление, во время него игрок неуязвим
+		_dash_timer -= delta
+		velocity = _dash_dir * dash_speed
+		_invuln = maxf(_invuln, 0.05)
+	else:
+		if input != Vector2.ZERO and _dash_cd <= 0.0 and Input.is_just_pressed("dash"):
+			_start_dash(input)
+		if input != Vector2.ZERO:
+			_aim_dir = input     # без выстрела «взгляд» следует за движением
+		velocity = input * (speed + GameState.speed_bonus)
 	move_and_slide()
-	_play_dir(input, velocity)
+	_play_dir(input if input != Vector2.ZERO else _dash_dir, velocity)
 
 	# --- стрельба (стрелки / правый стик) ---
 	_shoot_timer -= delta
 	var shot := _shot_direction()
+	if shot != Vector2.ZERO:
+		_aim_dir = shot          # помним направление для активных предметов
 	if shot != Vector2.ZERO and _shoot_timer <= 0.0:
 		_shoot_timer = _effective_cooldown()
 		_spawn_bullet(shot)
+
+	# --- активный предмет (Space) ---
+	if Input.is_just_pressed("use_item"):
+		if not GameState.use_active_item(global_position, _aim_dir):
+			Sfx.play("ui_deny")
 
 func _effective_cooldown() -> float:
 	## Базовая скорострельность + бонусы предметов (выстрелов/сек).
 	var shots_per_sec := 1.0 / maxf(shoot_cooldown, 0.01) + GameState.firerate_bonus
 	return 1.0 / maxf(shots_per_sec, 0.5)
+
+func _start_dash(dir: Vector2) -> void:
+	## Запуск рывка: импульс в текущем направлении + кадра неуязвимости.
+	_dash_dir = dir
+	_dash_timer = dash_duration
+	_dash_cd = dash_cooldown
+	_invuln = maxf(_invuln, dash_invuln)
+	Sfx.play("dash")
+
+func get_dash_cd_ratio() -> float:
+	## Доля оставшегося отката рывка: 0 = готов (индикатор в HUD).
+	if dash_cooldown <= 0.0:
+		return 0.0
+	return clampf(_dash_cd / dash_cooldown, 0.0, 1.0)
 
 func _shot_direction() -> Vector2:
 	# с геймпада правый стик даёт аналог сразу; для клавиатуры — 4 действия
